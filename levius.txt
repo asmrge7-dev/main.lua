@@ -1,0 +1,4755 @@
+-- =====================================================
+-- LEVIUS | Private (Custom Edition)
+-- =====================================================
+
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local Options = Library.Options
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local SoundService = game:GetService("SoundService")
+local LocalPlayer = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+local Stats = game:GetService("Stats")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local PhysicsService = game:GetService("PhysicsService")
+
+-- =====================================================
+-- Notification Sound
+-- =====================================================
+local SOUND_ACHIEVEMENT = "rbxassetid://78959439349986"
+local SOUND_DEFAULT_VOLUME = 2
+
+local function playSound(soundId, volume)
+    pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = soundId or SOUND_ACHIEVEMENT
+        s.Volume = volume or SOUND_DEFAULT_VOLUME
+        s.Parent = Workspace
+        s:Play()
+        game:GetService("Debris"):AddItem(s, 5)
+    end)
+end
+
+local function notifyWithSound(title, desc, time, soundId)
+    playSound(soundId)
+    if Library and Library.Notify then
+        Library:Notify({
+            Title = "<b>" .. (title or "LEVIUS") .. "</b>",
+            Description = desc or "",
+            Time = time or 3,
+        })
+    end
+end
+
+-- =====================================================
+-- Typing Sound
+-- =====================================================
+local typingSoundMap = {
+    ['Normal Typing'] = 'rbxassetid://72486459002567',
+    ['Thocky Typing'] = 'rbxassetid://76696739955497',
+    ['Clean Typing']  = 'rbxassetid://131944804697356',
+    ['Clicky Typing'] = 'rbxassetid://9116149587',
+}
+local typingSoundId = typingSoundMap['Normal Typing']
+local typingVolume = 100
+
+local typingSound = Instance.new('Sound')
+typingSound.Name = "LEVIUS_TypingSound"
+typingSound.SoundId = typingSoundId
+typingSound.Looped = true
+typingSound.Volume = typingVolume / 100
+typingSound.Parent = SoundService
+
+UserInputService.TextBoxFocused:Connect(function()
+    if typingSound.SoundId ~= '' and not typingSound.IsPlaying then
+        typingSound:Play()
+    end
+end)
+
+UserInputService.TextBoxFocusReleased:Connect(function()
+    typingSound:Stop()
+end)
+
+getgenv().TypingSound = {
+    Enable = function(state)
+        if not state then typingSound:Stop() end
+        typingSound.Enabled = state
+    end,
+    SetVolume = function(percent)
+        typingSound.Volume = math.clamp(percent, 0, 100) / 100
+    end,
+    SetType = function(name)
+        local id = typingSoundMap[name]
+        if id then
+            typingSound:Stop()
+            typingSound.SoundId = id
+            typingSound.TimePosition = 0
+        end
+    end,
+    Sound = typingSound
+}
+
+-- =====================================================
+-- 🌌 Galaxy Skybox 自動適用
+-- =====================================================
+do
+    local Lighting = game:GetService("Lighting")
+
+    local GALAXY_SKYBOX = {
+        Bk = "rbxassetid://15983968922",
+        Dn = "rbxassetid://15983966825",
+        Ft = "rbxassetid://15983965025",
+        Lf = "rbxassetid://15983967420",
+        Rt = "rbxassetid://15983966246",
+        Up = "rbxassetid://15983964246",
+    }
+
+    local originalSky = Lighting:FindFirstChildOfClass("Sky")
+    local originalSettings = nil
+    if originalSky then
+        originalSettings = {
+            SkyboxBk = originalSky.SkyboxBk,
+            SkyboxDn = originalSky.SkyboxDn,
+            SkyboxFt = originalSky.SkyboxFt,
+            SkyboxLf = originalSky.SkyboxLf,
+            SkyboxRt = originalSky.SkyboxRt,
+            SkyboxUp = originalSky.SkyboxUp,
+        }
+    end
+
+    local function applyGalaxySkybox()
+        local sky = Lighting:FindFirstChildOfClass("Sky")
+        if not sky then
+            sky = Instance.new("Sky")
+            sky.Name = "GalaxySkybox"
+            sky.Parent = Lighting
+        end
+        sky.SkyboxBk = GALAXY_SKYBOX.Bk
+        sky.SkyboxDn = GALAXY_SKYBOX.Dn
+        sky.SkyboxFt = GALAXY_SKYBOX.Ft
+        sky.SkyboxLf = GALAXY_SKYBOX.Lf
+        sky.SkyboxRt = GALAXY_SKYBOX.Rt
+        sky.SkyboxUp = GALAXY_SKYBOX.Up
+    end
+
+    applyGalaxySkybox()
+
+    Lighting.ChildAdded:Connect(function(child)
+        if child:IsA("Sky") then task.defer(applyGalaxySkybox) end
+    end)
+
+    Lighting.ChildRemoved:Connect(function(child)
+        if child:IsA("Sky") then task.defer(applyGalaxySkybox) end
+    end)
+
+    task.spawn(function()
+        while task.wait(0.5) do
+            local sky = Lighting:FindFirstChildOfClass("Sky")
+            if sky then
+                if sky.SkyboxBk ~= GALAXY_SKYBOX.Bk
+                   or sky.SkyboxDn ~= GALAXY_SKYBOX.Dn
+                   or sky.SkyboxFt ~= GALAXY_SKYBOX.Ft
+                   or sky.SkyboxLf ~= GALAXY_SKYBOX.Lf
+                   or sky.SkyboxRt ~= GALAXY_SKYBOX.Rt
+                   or sky.SkyboxUp ~= GALAXY_SKYBOX.Up then
+                    applyGalaxySkybox()
+                end
+            else
+                applyGalaxySkybox()
+            end
+        end
+    end)
+
+    task.delay(1, function()
+        if Library and Library.Notify then
+            Library:Notify({
+                Title = "<b>LEVIUS</b>",
+                Description = "🌌 Galaxy Skybox applied automatically",
+                Time = 3,
+            })
+        end
+    end)
+
+    getgenv().GalaxySkybox = {
+        Apply = applyGalaxySkybox,
+        Restore = function()
+            local sky = Lighting:FindFirstChildOfClass("Sky")
+            if sky and originalSettings then
+                sky.SkyboxBk = originalSettings.SkyboxBk
+                sky.SkyboxDn = originalSettings.SkyboxDn
+                sky.SkyboxFt = originalSettings.SkyboxFt
+                sky.SkyboxLf = originalSettings.SkyboxLf
+                sky.SkyboxRt = originalSettings.SkyboxRt
+                sky.SkyboxUp = originalSettings.SkyboxUp
+            elseif sky then
+                sky:Destroy()
+            end
+        end,
+    }
+end
+
+-- =====================================================
+-- UI & Background Image
+-- =====================================================
+local Window = Library:CreateWindow({
+    Title = "LEVIUS",
+    Footer = "LEVIUS Private",
+    NotifySide = "Right",
+    ShowCustomCursor = true,
+    EnableCompacting = true,
+    SidebarCompacted = false,
+    BackgroundImage = "88383625678518"
+})
+
+ThemeManager:SetLibrary(Library)
+ThemeManager:SetDefaultTheme({
+    AccentColor = Color3.fromRGB(255, 255, 255),
+    OutlineColor = Color3.fromRGB(50, 50, 50),
+    BackgroundColor = Color3.fromRGB(10, 10, 10),
+    MainColor = Color3.fromRGB(20, 20, 20),
+    FontColor = Color3.fromRGB(255, 255, 255),
+    FontFace = "GothamBold",
+})
+
+local Tabs = {
+    Main = Window:AddTab("Main", "house"),
+    Target = Window:AddTab("Target", "crosshair"),
+    Defense = Window:AddTab("Defense", "shield"),
+    Server = Window:AddTab("Server", "server"),
+    VISUAL = Window:AddTab("VISUAL", "user"),
+    Settings = Window:AddTab("Settings", "settings"),
+}
+
+task.delay(0.5, function()
+    notifyWithSound("LEVIUS", "Script loaded successfully", 3)
+end)
+
+-- =====================================================
+-- Settings Tab
+-- =====================================================
+do
+    local StarterGui = game:GetService("StarterGui")
+    local function Notify(title, text, duration)
+        StarterGui:SetCore("SendNotification", {
+            Title = title,
+            Text = text,
+            Duration = duration,
+        })
+    end
+
+    local function Safe(name, fn)
+        local ok, err = pcall(fn)
+        if not ok then
+            pcall(Notify, "Settings Error: " .. name, tostring(err), 8)
+        end
+    end
+
+    local MenuGroup
+    Safe("MenuGroup", function()
+        MenuGroup = Tabs.Settings:AddLeftGroupbox("Menu", "wrench")
+    end)
+
+    Safe("ToggleMenu", function()
+        MenuGroup:AddButton({
+            Text = "Toggle Menu",
+            Func = function() Library:Toggle() end,
+        })
+    end)
+
+    Safe("Cursor", function()
+        MenuGroup:AddToggle("ShowCustomCursor", {
+            Text = "Custom Cursor",
+            Default = true,
+            Callback = function(v) Library.ShowCustomCursor = v end,
+        })
+    end)
+
+    Safe("KeybindFrame", function()
+        MenuGroup:AddToggle("KeybindMenuOpen", {
+            Text = "Open Keybind Menu",
+            Default = false,
+            Callback = function(v)
+                if Library.KeybindFrame then Library.KeybindFrame.Visible = v end
+            end,
+        })
+    end)
+
+    Safe("NotifySide", function()
+        MenuGroup:AddDropdown("NotificationSide", {
+            Text = "Notification Side",
+            Values = { "Left", "Right" },
+            Default = "Right",
+            Callback = function(v)
+                if Library.SetNotifySide then Library:SetNotifySide(v) end
+            end,
+        })
+    end)
+
+    Safe("DPI", function()
+        MenuGroup:AddDropdown("DPIDropdown", {
+            Text = "DPI Scale",
+            Values = { "50%", "75%", "100%", "125%", "150%", "175%", "200%" },
+            Default = "100%",
+            Callback = function(v)
+                if Library.SetDPIScale then
+                    Library:SetDPIScale(tonumber((v:gsub("%%", ""))))
+                end
+            end,
+        })
+    end)
+
+    Safe("MenuKeybind", function()
+        MenuGroup:AddDivider()
+        MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", {
+            Default = "RightShift",
+            NoUI = true,
+            Text = "Menu keybind",
+        })
+        Library.ToggleKeybind = Options.MenuKeybind
+    end)
+
+    Safe("Unload", function()
+        MenuGroup:AddButton({
+            Text = "Unload",
+            Func = function() Library:Unload() end,
+        })
+    end)
+
+    Safe("Config", function()
+        SaveManager:SetLibrary(Library)
+        SaveManager:IgnoreThemeSettings()
+        SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+        SaveManager:SetFolder("LEVIUS/Configs")
+        SaveManager:BuildConfigSection(Tabs.Settings)
+    end)
+
+    Safe("Theme", function()
+        ThemeManager:SetLibrary(Library)
+        ThemeManager:SetFolder("LEVIUS")
+        ThemeManager:ApplyToTab(Tabs.Settings)
+    end)
+
+    getgenv().LEVIUS_SettingsAutoload = function()
+        Safe("Autoload", function()
+            SaveManager:LoadAutoloadConfig()
+        end)
+    end
+end
+
+-- =====================================================
+-- Watermark
+-- =====================================================
+local Watermark = Library:AddDraggableLabel("LEVIUS | 0 fps | 0 ms", "activity")
+Watermark:SetVisible(true)
+
+task.spawn(function()
+    while Watermark and Watermark.Label and Watermark.Label.Parent do
+        local ok, ping = pcall(function()
+            return math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+        end)
+        if ok and ping then
+            Watermark:SetText(("LEVIUS | %d fps | %d ms"):format(
+                math.floor(Stats.Workspace.Heartbeat:GetValue()),
+                ping
+            ))
+        end
+        task.wait(1)
+    end
+end)
+
+-- =====================================================
+-- Common
+-- =====================================================
+local CharacterEvents = ReplicatedStorage:WaitForChild("CharacterEvents")
+local Struggle = CharacterEvents:WaitForChild("Struggle")
+local RagdollRemote = CharacterEvents:WaitForChild("RagdollRemote")
+local GrabEvents = ReplicatedStorage:WaitForChild("GrabEvents")
+local SetNetworkOwner = GrabEvents:WaitForChild("SetNetworkOwner")
+local DestroyGrabLine = GrabEvents:FindFirstChild("DestroyGrabLine")
+local CreateGrabLine = GrabEvents:FindFirstChild("CreateGrabLine")
+local ExtendGrabLine = GrabEvents:FindFirstChild("ExtendGrabLine")
+local MenuToys = ReplicatedStorage:WaitForChild("MenuToys")
+local SpawnToyRemoteFunction = MenuToys:FindFirstChild("SpawnToyRemoteFunction")
+local DestroyToyRemote = MenuToys:FindFirstChild("DestroyToy")
+local PlayerEvents = ReplicatedStorage:WaitForChild("PlayerEvents")
+local StickyPartEvent = PlayerEvents:WaitForChild("StickyPartEvent")
+local HoldEvents = ReplicatedStorage:FindFirstChild("HoldEvents")
+
+local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local toysFolder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+    char = newChar
+    toysFolder = Workspace:WaitForChild(LocalPlayer.Name .. "SpawnedInToys", 5)
+end)
+
+local function GetChar()
+    return LocalPlayer.Character
+end
+
+local function GetHRH(c)
+    c = c or LocalPlayer.Character
+    return c and c:FindFirstChild("Head"), c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChild("Humanoid")
+end
+
+local function Teleport(part, cf, offset)
+    if part and cf and offset then part.CFrame = cf * offset; part.Velocity = Vector3.zero; part.RotVelocity = Vector3.zero end
+end
+
+local function Ownerboat(part)
+    if not part then return nil end
+    SetNetworkOwner:FireServer(part, part.CFrame)
+    if part:FindFirstChild("PartOwner") and part.PartOwner.Value == LocalPlayer.Name then return part.PartOwner end
+    return nil
+end
+
+local function SpawnToy(name, cf) task.spawn(function() SpawnToyRemoteFunction:InvokeServer(name, cf, Vector3.zero) end) end
+local function DestroyT(toy) if toy then DestroyToyRemote:FireServer(toy) end end
+
+local function GetPlayerFromDisplay(display)
+    for _, player in ipairs(Players:GetPlayers()) do
+        if (player.DisplayName .. " (@" .. player.Name .. ")") == display then return player end
+    end
+    return nil
+end
+
+-- =====================================================
+-- Anti State
+-- =====================================================
+local AntiState = {
+    AutoAntiLag = true,
+    AutoReset = true, AutoLeave = true,
+    AntiLagSens = 3,
+    AntiGrab = false, AntiGrabMode = "Normal",
+    Gucci = false, GucciMethod = "Blobman",
+    AntiBlob = false, AntiNetwork = false, AntiExplode = false,
+    AntiBurn = false, AntiVoid = false,
+    AntiKick = false, AntiKickSticked = false,
+    AntiKick2 = false, AntiSticky = false,
+    AntiSnowball = false, AntiBanana = false,
+    AntiPaint = false, AntiPoison = false,
+    AntiLag = false, AntiInvis = false, LoopTP = false,
+    CounterAttack = false, CounterMethod = "Kill", TargetedLimbCA = "All",
+    DisableVoid = true, WaterWalk = false, NoclipBarrier = false, AntiFling = false,
+    AntiKickHighlight = false,
+    AntiKickFillColor = Color3.new(1, 0, 0),
+    AntiKickOutlineColor = Color3.new(1, 1, 1),
+    AntiKickFillTransparency = 0.5,
+    AntiKickOutlineTransparency = 0,
+    AntiKickRotationX = 90, AntiKickRotationY = 111, AntiKickRotationZ = 0,
+    AntiKickOffsetX = 0, AntiKickOffsetY = 0, AntiKickOffsetZ = 0.1,
+    AntiKickTransparency = 0.9,
+    MyPCLD = nil,
+    AntiNetItem = "FoodHamburger",
+    AntiNetDelay = 0.08,
+    AntiNetTransparency = 1,
+    KickFlags = 0, KickFlagsLast = 0,
+    WhoGrabbed = nil, LastGrabbedLabel = nil,
+    WaterPartStates = {},
+    ExtraEscaping = false,
+}
+
+-- =====================================================
+-- 🎯 Auto Anti Lag (瞬間FPS検知版)
+-- =====================================================
+getgenv().LEVIUS_DebugFPS = false
+
+do
+    local lowFpsStreak = 0
+    local LOW_FPS_STREAK_REQUIRED = 2
+
+    RunService.Heartbeat:Connect(function(dt)
+        if not AntiState.AutoAntiLag then
+            lowFpsStreak = 0
+            return
+        end
+        if dt <= 0 then return end
+
+        local instantFPS = 1 / dt
+        local threshold = AntiState.AntiLagSens or 3
+
+        if instantFPS < threshold then
+            lowFpsStreak += 1
+        else
+            lowFpsStreak = 0
+        end
+
+        if getgenv().LEVIUS_DebugFPS and lowFpsStreak > 0 then
+            print(("[LEVIUS] instantFPS: %.1f | streak: %d/%d | threshold: %d")
+                :format(instantFPS, lowFpsStreak, LOW_FPS_STREAK_REQUIRED, threshold))
+        end
+
+        if lowFpsStreak >= LOW_FPS_STREAK_REQUIRED and not AntiState.AntiLag then
+            AntiState.AntiLag = true
+            lowFpsStreak = 0
+            if Options.Nile_AntiLag then Options.Nile_AntiLag:SetValue(true) end
+            notifyWithSound("LEVIUS",
+                ("Anti Lag Enabled || FPS dropped (%.1f < %d)"):format(instantFPS, threshold), 4)
+        end
+    end)
+end
+
+-- =====================================================
+-- Anti Functions
+-- =====================================================
+local function StartAntiGrab()
+    task.spawn(function()
+        while AntiState.AntiGrab do
+            local isHeld = LocalPlayer:FindFirstChild("IsHeld")
+            local grabParts = workspace:FindFirstChild("GrabParts")
+            local grabbed = (isHeld and isHeld.Value)
+            if not grabbed and grabParts then
+                local grabPart = grabParts:FindFirstChild("GrabPart")
+                local weld = grabPart and grabPart:FindFirstChild("WeldConstraint")
+                if weld and weld.Part1 and weld.Part1:IsDescendantOf(LocalPlayer.Character) then
+                    grabbed = true
+                end
+            end
+            if grabbed then
+                local c, h, hum = GetHRH()
+                if c and h and hum and hum.Health > 0 then
+                    h.Anchored = true; Struggle:FireServer(); task.wait(); h.Anchored = false
+                    
+                    local mode = AntiState.AntiGrabMode
+                    if mode == "Escapes Anything, but buggy" then
+                        task.spawn(ExtraEscape)
+                    elseif mode == "Anti-Kill" then
+                        hum.Sit = true
+                    elseif mode == "No Ragdoll" then
+                    else
+                        if hum:FindFirstChild("Ragdolled") and not hum.Ragdolled.Value then
+                            RagdollRemote:FireServer(h, 0)
+                        end
+                    end
+                end
+            end
+            task.wait(0.1)
+        end
+    end)
+end
+
+local function StartAntiBlob()
+    task.spawn(function()
+        while AntiState.AntiBlob do
+            task.wait(0.1)
+            local c, h, hum = GetHRH()
+            if c and h and hum and hum.Health > 0 then
+                if h:FindFirstChild("RootAttachment") then 
+                    h.RootAttachment:Destroy()
+                    Instance.new("Folder", h).Name = "RootAttachment"
+                end
+            end
+        end
+    end)
+end
+
+local function StartAntiBurn()
+    task.spawn(function()
+        local plots = Workspace:FindFirstChild("Plots")
+        local plot = plots and plots:FindFirstChild("Plot3")
+        local barrierFolder = plot and plot:FindFirstChild("Barrier")
+        local barrier = barrierFolder and barrierFolder:FindFirstChild("PlotBarrier")
+        if not barrier then return end
+        local originCF = barrier.CFrame
+        while AntiState.AntiBurn do
+            task.wait()
+            local _, h, _ = GetHRH()
+            if h and h:FindFirstChild("FirePlayerPart") and h.FirePlayerPart:FindFirstChild("CanBurn") and h.FirePlayerPart.CanBurn.Value then
+                barrier.CFrame = h.CFrame; task.wait(); barrier.CFrame = originCF
+            end
+        end
+    end)
+end
+
+Workspace.ChildAdded:Connect(function(child)
+    if AntiState.AntiExplode and child.Name == "Part" and child:IsA("Part") then
+        local c, h, hum = GetHRH()
+        if not h or not hum or hum.Health <= 0 then return end
+        if (child.Position - h.Position).Magnitude <= 20 then
+            h.Anchored = true; h.Velocity = Vector3.zero; task.wait(); h.Anchored = false
+        end
+    end
+end)
+
+local function StartAntiSnowball()
+    task.spawn(function()
+        while AntiState.AntiSnowball do
+            task.wait()
+            local _, h, hum = GetHRH()
+            if h and hum and hum.Health > 0 then RagdollRemote:FireServer(h, 0.75) end
+        end
+    end)
+end
+
+local function StartAntiVoid()
+    if AntiState.AntiVoid then 
+        Workspace.FallenPartsDestroyHeight = 0/0 
+    else 
+        if not AntiState.DisableVoid then
+            Workspace.FallenPartsDestroyHeight = -100
+        end
+    end
+end
+
+local function StartAntiPaint()
+    task.spawn(function()
+        while AntiState.AntiPaint do
+            task.wait(0.1)
+            local c = GetChar()
+            if c then 
+                for _, v in c:GetChildren() do 
+                    if v:IsA("Part") then v.CanTouch = false end 
+                end 
+            end
+        end
+    end)
+end
+
+local function StartAntiSticky()
+    task.spawn(function()
+        while AntiState.AntiSticky do
+            task.wait(0.1)
+            local c = GetChar()
+            if not c then continue end
+            local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+            local inOwned = LocalPlayer:FindFirstChild("InOwnedPlot")
+            
+            for _, part in pairs(c:QueryDescendants("BasePart")) do
+                for _, conn in pairs(part:GetConnectedParts()) do
+                    if conn.Name == "StickyPart" then
+                        local parent = conn.Parent
+                        if parent then
+                            local isInMyInv = folder and parent:IsDescendantOf(folder)
+                            local isInPlot = parent:IsDescendantOf(Workspace.PlotItems or Workspace)
+                            local canRemove = not isInMyInv and (not isInPlot or (inOwned and inOwned.Value))
+                            
+                            if canRemove then
+                                for _, child in pairs(conn:GetChildren()) do
+                                    if child:IsA("TouchInterest") then child:Destroy() end
+                                end
+                                local nicePart = parent:IsA("Model") and (parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart"))
+                                if nicePart then
+                                    pcall(function() SetNetworkOwner:FireServer(nicePart, nicePart.CFrame) end)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function StartAntiBanana()
+    task.spawn(function()
+        while AntiState.AntiBanana do
+            task.wait()
+            local c = GetChar()
+            if not c then continue end
+            local _, h, hum = GetHRH(c)
+            if h and hum and hum.Health > 0 then
+                local isHeld = LocalPlayer:FindFirstChild("IsHeld")
+                if (c:FindFirstChild("Left Leg") or c:FindFirstChild("Right Leg")) and isHeld and not isHeld.Value then
+                    local start = tick()
+                    repeat RagdollRemote:FireServer(h, 0.5); task.wait(0.1) until (not h or not hum or hum.Health <= 0 or hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value or not AntiState.AntiBanana or tick() - start > 1.5)
+                    if h and hum and hum.Health > 0 and hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value and not isHeld.Value then
+                        hum.Sit = false
+                        hum.HipHeight = 2
+                        hum.PlatformStand = false
+                        
+                        if c:FindFirstChild("Left Leg") then c["Left Leg"].CFrame = CFrame.new(100000, -100000, 100000) end
+                        if c:FindFirstChild("Right Leg") then c["Right Leg"].CFrame = CFrame.new(100000, -100000, 100000) end
+                        
+                        local connection = nil
+                        connection = hum:GetPropertyChangedSignal("HipHeight"):Connect(function()
+                            if not AntiState.AntiBanana then
+                                return connection:Disconnect()
+                            end
+                            hum.HipHeight = 2
+                        end)
+                        
+                        task.wait(0.1)
+                        if h and hum and hum.Health > 0 then SetNetworkOwner:FireServer(h, h.CFrame) end
+                        task.wait(0.5)
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function StartAntiLag()
+    if AntiState.AntiLag then
+        pcall(function() LocalPlayer.PlayerScripts.CharacterAndBeamMove.Disabled = true end)
+        for _, v in Players:GetPlayers() do
+            if v ~= LocalPlayer and v.Character and v.Character:FindFirstChild("GrabParts") then 
+                pcall(function() v.Character:FindFirstChild("GrabParts"):Destroy() end)
+            end
+        end
+    else
+        pcall(function() LocalPlayer.PlayerScripts.CharacterAndBeamMove.Disabled = false end)
+    end
+end
+
+local function StartAntiPoison(state)
+    pcall(function()
+        local map = Workspace:FindFirstChild("Map")
+        local hole = map and map:FindFirstChild("Hole")
+        if not hole then return end
+        local poisonBigHole = hole:FindFirstChild("PoisonBigHole")
+        local poisonSmallHole = hole:FindFirstChild("PoisonSmallHole")
+        
+        for _, obj in pairs({ poisonBigHole, poisonSmallHole }) do
+            if obj then
+                local poisonHurtPart = obj:FindFirstChild("PoisonHurtPart")
+                local paintPlayerPart = obj:FindFirstChild("PaintPlayerPart")
+                if poisonHurtPart then poisonHurtPart.CanTouch = not state end
+                if paintPlayerPart then paintPlayerPart.CanTouch = not state end
+            end
+        end
+    end)
+end
+
+local function StartAntiInvis()
+    task.spawn(function()
+        while AntiState.AntiInvis do
+            task.wait(0.1)
+            for _, plr in pairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer then
+                    local c = plr.Character
+                    if c then
+                        local hrp = c:FindFirstChild("HumanoidRootPart")
+                        if hrp then
+                            if hrp.Massless then hrp.Massless = false end
+                            if hrp.CanCollide then hrp.CanCollide = true end
+                        end
+                        local hum = c:FindFirstChild("Humanoid")
+                        if hum and hum.Sit and hum.SeatPart then
+                            local seatWeld = hum.SeatPart:FindFirstChild("SeatWeld")
+                            if hum.SeatPart.Parent and seatWeld and not seatWeld.Enabled then
+                                seatWeld.Enabled = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function StartWaterWalk(state)
+    local map = Workspace:FindFirstChild("Map")
+    local alwaysHere = map and map:FindFirstChild("AlwaysHereTweenedObjects")
+    local ocean = alwaysHere and alwaysHere:FindFirstChild("Ocean")
+    local object = ocean and ocean:FindFirstChild("Object")
+    local objectModel = object and object:FindFirstChild("ObjectModel")
+    if not objectModel then 
+        objectModel = Workspace:FindFirstChild("ObjectModel", true)
+        if not objectModel then return end
+    end
+    
+    for _, child in pairs(objectModel:GetChildren()) do
+        if child:IsA("BasePart") then
+            local stateData = AntiState.WaterPartStates[child]
+            if state and not stateData then
+                stateData = { child.CanCollide, child.Transparency }
+                AntiState.WaterPartStates[child] = stateData
+            end
+            if state then
+                child.CanCollide = true
+                if child.Transparency ~= 1 and stateData[2] ~= 1 then
+                    child.Transparency = 0.5
+                end
+            elseif stateData then
+                child.CanCollide = stateData[1]
+                child.Transparency = stateData[2]
+                AntiState.WaterPartStates[child] = nil
+            end
+        end
+    end
+end
+
+local function StartNoclipBarrier(state)
+    local plots = Workspace:FindFirstChild("Plots")
+    if not plots then return end
+    for _, plot in ipairs(plots:GetChildren()) do
+        local barrier = plot:FindFirstChild("Barrier")
+        if barrier then
+            for _, child in ipairs(barrier:GetChildren()) do
+                if child:IsA("BasePart") and child.Name == "PlotBarrier" then
+                    child.CanCollide = not state
+                end
+            end
+        end
+    end
+end
+
+local function StartAntiFling(state)
+    if state then
+        task.spawn(function()
+            while AntiState.AntiFling do
+                task.wait(0.1)
+                local c = GetChar()
+                if c then
+                    for _, part in ipairs(c:QueryDescendants("BasePart")) do
+                        pcall(function()
+                            local inOwned = LocalPlayer:FindFirstChild("InOwnedPlot")
+                            local groupName = (inOwned and inOwned.Value) and "PlotPlayers" or "Players"
+                            PhysicsService:SetPartCollisionGroup(part, groupName)
+                        end)
+                    end
+                end
+            end
+        end)
+    end
+end
+
+function ExtraEscape()
+    local c, h, hum = GetHRH()
+    if not h or not hum or hum.Health == 0 or AntiState.ExtraEscaping then return end
+    AntiState.ExtraEscaping = true
+    
+    local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+    if not folder then AntiState.ExtraEscaping = false return end
+    
+    local Tractor = folder:FindFirstChild("TractorRSC")
+    if not Tractor then
+        SpawnToy("TractorGreen", CFrame.new(0, 500, 0))
+        Tractor = folder:WaitForChild("TractorGreen", 1.5)
+        if Tractor then Tractor.Name = "TractorRSC" end
+    end
+    if not Tractor then AntiState.ExtraEscaping = false return end
+    
+    local seat = Tractor:WaitForChild("VehicleSeat", 1)
+    if not seat then 
+        AntiState.ExtraEscaping = false 
+        DestroyT(Tractor)
+        return 
+    end
+    
+    local now = tick()
+    local seated = false
+    hum.Sit = false
+    seat:Sit(hum)
+    
+    local conn = seat.ChildAdded:Connect(function(child)
+        if child.Name == "SeatWeld" then
+            child.Enabled = false
+            seated = true
+            child:Destroy()
+        end
+    end)
+    
+    while not seated and tick() - now < 0.7 do
+        task.wait()
+    end
+    conn:Disconnect()
+    hum.Sit = false
+    AntiState.ExtraEscaping = false
+    DestroyT(Tractor)
+end
+
+do
+    local GameCorrections = ReplicatedStorage:FindFirstChild("GameCorrectionEvents")
+    local GameCorrectionsNotify = GameCorrections and GameCorrections:FindFirstChild("GameCorrectionsNotify")
+    
+    if GameCorrectionsNotify then
+        GameCorrectionsNotify.OnClientEvent:Connect(function(reason)
+            if reason == "Flying" then
+                local now = tick()
+                if now - (AntiState.KickFlagsLast or 0) > 1 then
+                    AntiState.KickFlagsLast = now
+                    AntiState.KickFlags = 1
+                else
+                    AntiState.KickFlags = (AntiState.KickFlags or 0) + 1
+                end
+                
+                if AntiState.AutoReset then
+                    if AntiState.KickFlags >= 4 and AntiState.AutoLeave then
+                        return LocalPlayer:Kick("LEVIUS (Auto Reset)\nAvoided Kick")
+                    end
+                    local _, _, hum = GetHRH()
+                    if hum then
+                        hum:ChangeState(Enum.HumanoidStateType.Running)
+                        hum:ChangeState(Enum.HumanoidStateType.Dead)
+                        if AntiState.KickFlags == 1 then
+                            notifyWithSound("LEVIUS", "Reset due to kick flag", 3)
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end
+
+local function TrackHeadPartOwner()
+    local trackConn = nil
+    local function setup()
+        if trackConn then trackConn:Disconnect() end
+        local c = GetChar()
+        if not c then return end
+        local head = c:WaitForChild("Head", 5)
+        if not head then return end
+        
+        trackConn = head.ChildAdded:Connect(function(child)
+            if child:IsA("StringValue") and child.Name == "PartOwner" then
+                local owner = Players:FindFirstChild(child.Value)
+                if owner then
+                    AntiState.WhoGrabbed = owner.DisplayName .. " (@" .. owner.Name .. ")"
+                    if AntiState.LastGrabbedLabel then
+                        AntiState.LastGrabbedLabel:SetVisible(true)
+                        AntiState.LastGrabbedLabel:SetText("Last person who grabbed you: " .. AntiState.WhoGrabbed)
+                    end
+                end
+            end
+        end)
+    end
+    setup()
+    LocalPlayer.CharacterAdded:Connect(function()
+        task.wait(1)
+        setup()
+    end)
+end
+TrackHeadPartOwner()
+
+local function FindMyPCLD()
+    while task.wait() and AntiState.AntiKick do
+        local c = GetChar()
+        if c and c:FindFirstChild("HumanoidRootPart") then
+            for _, v in Workspace:GetChildren() do
+                if v.Name == "PlayerCharacterLocationDetector" and (v.Position - c.HumanoidRootPart.Position).Magnitude < 0.75 then
+                    return v
+                end
+            end
+        end
+    end
+end
+
+local function StartAntiKick()
+    task.spawn(function()
+        local owner = nil
+        while AntiState.AntiKick do
+            task.wait()
+            if not AntiState.MyPCLD or not AntiState.MyPCLD.Parent then
+                AntiState.MyPCLD = FindMyPCLD()
+            end
+            local c = GetChar()
+            local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+            if c and AntiState.MyPCLD and folder then
+                local _, h, hum = GetHRH(c)
+                if h and h:FindFirstChild("FirePlayerPart") and hum and hum.Health > 0 then
+                    local firePlayerPart = h:FindFirstChild("FirePlayerPart")
+                    local antiKick = folder:FindFirstChild("AntiKick") or (function()
+                        SpawnToy("NinjaShuriken", AntiState.MyPCLD.CFrame * CFrame.new(0, 0, 20))
+                        return folder:WaitForChild("NinjaShuriken", 1.5)
+                    end)()
+                    if antiKick then
+                        antiKick.Name = "AntiKick"
+                        local stickyPart = antiKick:WaitForChild("StickyPart", 1)
+                        if stickyPart then
+                            local stickyWeld = stickyPart:WaitForChild("StickyWeld", 1)
+                            local targetPart = nil
+                            for _, v in antiKick:GetChildren() do
+                                if v:IsA("Part") and v.CanQuery then targetPart = v; break end
+                            end
+                            if stickyWeld and targetPart and (AntiState.MyPCLD.Position - targetPart.Position).Magnitude < 20 then
+                                local start = tick()
+                                repeat
+                                    owner = Ownerboat(targetPart)
+                                    task.wait()
+                                until (not AntiState.AntiKick or not hum or hum.Health <= 0 or not targetPart or not targetPart.Parent or (AntiState.MyPCLD.Position - targetPart.Position).Magnitude > 20 or tick() - start > 1 or owner)
+                                if owner and stickyPart and stickyPart.Parent and firePlayerPart and hum and hum.Health > 0 then
+                                    local rotStart = tick()
+                                    repeat
+                                        task.wait(0.1)
+                                        StickyPartEvent:FireServer(stickyPart, firePlayerPart,
+                                            CFrame.new(AntiState.AntiKickOffsetX, AntiState.AntiKickOffsetY, AntiState.AntiKickOffsetZ) *
+                                            CFrame.Angles(math.rad(AntiState.AntiKickRotationX), math.rad(AntiState.AntiKickRotationY), math.rad(AntiState.AntiKickRotationZ)))
+                                        local done = not AntiState.AntiKick or not hum or hum.Health <= 0 or not owner
+                                        done = done or (stickyWeld and stickyWeld.Part1 and stickyWeld.Part1 == firePlayerPart) or tick() - rotStart > 1
+                                    until done
+                                    if firePlayerPart and hum and hum.Health > 0 and stickyWeld and stickyWeld.Part1 and stickyWeld.Part1 == firePlayerPart then
+                                        while AntiState.AntiKick and task.wait() and hum and hum.Health > 0 and stickyWeld and stickyWeld.Parent and stickyWeld.Part1 and stickyWeld.Part1 == firePlayerPart do
+                                            AntiState.AntiKickSticked = true
+                                            local hl = antiKick:FindFirstChild("AKHighlight")
+                                            if not hl and AntiState.AntiKickHighlight then
+                                                hl = Instance.new("Highlight")
+                                                hl.Name = "AKHighlight"
+                                                hl.Adornee = antiKick
+                                                hl.Parent = antiKick
+                                            end
+                                            if hl then
+                                                hl.Enabled = AntiState.AntiKickHighlight
+                                                hl.FillColor = AntiState.AntiKickFillColor
+                                                hl.OutlineColor = AntiState.AntiKickOutlineColor
+                                                hl.FillTransparency = AntiState.AntiKickFillTransparency
+                                                hl.OutlineTransparency = AntiState.AntiKickOutlineTransparency
+                                            end
+                                            for _, v in antiKick:GetChildren() do
+                                                if v:IsA("Part") or v:IsA("MeshPart") then
+                                                    if v.Transparency ~= 1 then v.Transparency = AntiState.AntiKickTransparency end
+                                                    v.CanCollide = false
+                                                end
+                                            end
+                                        end
+                                        AntiState.AntiKickSticked = false
+                                    end
+                                end
+                            else
+                                DestroyT(antiKick)
+                            end
+                        else
+                            DestroyT(antiKick)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function StartAntiKick2(state)
+    if not state then return end
+    task.spawn(function()
+        while AntiState.AntiKick2 do
+            task.wait(0.2)
+            local c = GetChar()
+            if not c then continue end
+            local hum = c:FindFirstChild("Humanoid")
+            if not hum then continue end
+            
+            if not hum:GetAttribute("BrokenPCLD") or hum.Health <= 0 then
+                local nextChar = nil
+                if hum.Health > 0 then
+                    notifyWithSound("LEVIUS", "Starting PCLD Break...", 3)
+                    task.spawn(function()
+                        repeat
+                            if not AntiState.AntiKick2 then break end
+                            hum.Health = 0
+                            hum:ChangeState(Enum.HumanoidStateType.Dead)
+                            task.wait()
+                        until nextChar
+                    end)
+                end
+                nextChar = LocalPlayer.CharacterAdded:Wait()
+                local hum2 = nextChar:WaitForChild("Humanoid", 5)
+                if hum2 then
+                    local finalChar = nil
+                    task.spawn(function()
+                        repeat
+                            if not AntiState.AntiKick2 then break end
+                            hum2.Health = 0
+                            hum2:ChangeState(Enum.HumanoidStateType.Dead)
+                            task.wait()
+                        until finalChar
+                    end)
+                    finalChar = LocalPlayer.CharacterAdded:Wait()
+                    local hum3 = finalChar:WaitForChild("Humanoid", 5)
+                    if hum3 then
+                        hum3:SetAttribute("BrokenPCLD", true)
+                        notifyWithSound("LEVIUS", "PCLD Broken! Anti Kick protection active.", 3)
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function StartGucci()
+    local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+    if not folder then return end
+    for _, v in folder:GetChildren() do
+        if v.Name == "guchi" or v.Name == "CreatureBlobman" or v.Name == "TractorGreen" or v.Name == "Train" or v.Name == "SantaSleigh" then 
+            v.Name = "delete"
+            DestroyT(v) 
+        end
+    end
+    
+    local vehicleName = "CreatureBlobman"
+    local isBlobman = true
+    if AntiState.GucciMethod == "Tractor [Invisible]" then
+        vehicleName = "TractorGreen"
+        isBlobman = false
+    elseif AntiState.GucciMethod == "Train [Invisible]" then
+        vehicleName = "Train"
+        isBlobman = false
+    elseif AntiState.GucciMethod == "Sleigh [Invisible]" then
+        vehicleName = "SantaSleigh"
+        isBlobman = false
+    end
+    
+    local _, h, hum = GetHRH()
+    if not h or not hum or hum.Health <= 0 then return end
+    if not hum:FindFirstChild("Ragdolled") or hum.Ragdolled.Value then return end
+    
+    SpawnToy(vehicleName, CFrame.new(0, 1000000, 20))
+    local vehicle = folder:WaitForChild(vehicleName, 2)
+    if not vehicle then return end
+    
+    vehicle.Name = "guchi"
+    local seat = vehicle:FindFirstChildOfClass("VehicleSeat") or vehicle:FindFirstChildOfClass("Seat")
+    local hrp = vehicle:FindFirstChild("HumanoidRootPart") or vehicle.PrimaryPart or vehicle:FindFirstChildWhichIsA("BasePart")
+    if not seat or not hrp then DestroyT(vehicle) return end
+    
+    seat.Anchored = true
+    local flag = true
+    task.spawn(function()
+        while task.wait() and flag and seat and seat.Parent and h and hum and hum.Health > 0 do
+            h.Anchored = true
+            RagdollRemote:FireServer(h, 0)
+            local currentChar = GetChar()
+            if currentChar then
+                for _, v in currentChar:GetChildren() do 
+                    if v.Name == "LocalCreatureControl" then v.Enabled = false end 
+                end
+            end
+        end
+    end)
+    
+    while hum and hum.Health > 0 and seat and seat.Parent and not seat.Occupant do 
+        seat:Sit(hum)
+        task.wait() 
+    end
+    if hum and hum.Health > 0 and seat and seat.Parent and seat.Occupant == hum then 
+        hum.Sit = false 
+    end
+    
+    if not isBlobman then
+        for _, part in vehicle:QueryDescendants("BasePart") do
+            pcall(function()
+                part.Transparency = 1
+                part.CanCollide = false
+            end)
+        end
+    end
+    
+    local start = tick()
+    repeat task.wait() Ownerboat(hrp) until (not vehicle or not vehicle.Parent or (vehicle:FindFirstChild("Head") and vehicle.Head:FindFirstChild("PartOwner") and vehicle.Head.PartOwner.Value == LocalPlayer.Name) or not hum or hum.Health < 0 or tick() - start > 1)
+    flag = false
+    if h and hum and hum.Health > 0 then 
+        h.Velocity = Vector3.zero
+        h.Anchored = false 
+    end
+    if seat and seat.Parent then return end
+end
+
+local function StartCounterAttack()
+    task.spawn(function()
+        local function setup(character)
+            local head = character:WaitForChild("Head", 5)
+            if not head then return end
+            head.ChildAdded:Connect(function(child)
+                if not AntiState.CounterAttack then return end
+                if not child:IsA("StringValue") or child.Name ~= "PartOwner" then return end
+                local owner = Players:FindFirstChild(child.Value)
+                if not owner or owner == LocalPlayer then return end
+                local char2 = owner.Character
+                if not char2 then return end
+                local hrp = char2:FindFirstChild("HumanoidRootPart")
+                local hum = char2:FindFirstChildOfClass("Humanoid")
+                if not hrp or not hum then return end
+
+                local m = AntiState.CounterMethod
+                if m == "Grab" then
+                    SetNetworkOwner:FireServer(hrp, hrp.CFrame)
+                    if DestroyGrabLine then DestroyGrabLine:FireServer(hrp) end
+                    local myChar = LocalPlayer.Character
+                    local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                    if myHrp then
+                        hrp.CFrame = myHrp.CFrame + myHrp.CFrame.LookVector * 5
+                    end
+                elseif m == "Kill" then
+                    hum.BreakJointsOnDeath = false
+                    hum:ChangeState(Enum.HumanoidStateType.Dead)
+                    pcall(function() hrp.CFrame = CFrame.new(0, -5000, 0) end)
+                elseif m == "Void" then
+                    local cf = CFrame.new(0, 9e9, 0)
+                    SetNetworkOwner:FireServer(hrp, cf)
+                    hrp.CFrame = cf
+                    hrp.AssemblyLinearVelocity = Vector3.new(0, 9e9, 0)
+                elseif m == "Delete Limbs" then
+                    local target = AntiState.TargetedLimbCA or "All"
+                    for _, v in ipairs(char2:QueryDescendants("BasePart")) do
+                        local isArm = v.Name:find("Arm")
+                        local isLeg = v.Name:find("Leg")
+                        local shouldDelete = false
+                        if target == "All" and (isArm or isLeg) then shouldDelete = true
+                        elseif target == "Arms" and isArm then shouldDelete = true
+                        elseif target == "Legs" and isLeg then shouldDelete = true
+                        end
+                        if shouldDelete then
+                            SetNetworkOwner:FireServer(v, v.CFrame)
+                            v.CFrame = CFrame.new(0, -1e5, 0)
+                        end
+                    end
+                elseif m == "Fling" then
+                    local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if myRoot then hrp.AssemblyLinearVelocity = myRoot.CFrame.LookVector * 100 + Vector3.new(0, 25, 0) end
+                elseif m == "Teleport to Spawn" then
+                    hrp.CFrame = CFrame.new(0, 100, 0)
+                elseif m == "Anchor" then
+                    hrp.Anchored = true
+                end
+            end)
+        end
+        setup(LocalPlayer.Character)
+        LocalPlayer.CharacterAdded:Connect(function(c) task.wait(1); setup(c) end)
+    end)
+end
+
+local function StartAntiNetwork()
+    task.spawn(function()
+        while AntiState.AntiNetwork do
+            task.wait(AntiState.AntiNetDelay)
+            local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+            local inPlot = LocalPlayer:FindFirstChild("InPlot")
+            local canSpawn = LocalPlayer:FindFirstChild("CanSpawnToy")
+            if not folder or not inPlot or not canSpawn then continue end
+            if not inPlot.Value and canSpawn.Value then
+                local existing = folder:FindFirstChild("AntiNetwork")
+                if not existing then 
+                    SpawnToy(AntiState.AntiNetItem, CFrame.new(52, 228, 67))
+                    existing = folder:WaitForChild(AntiState.AntiNetItem, 1)
+                end
+                if existing then
+                    existing.Name = "AntiNetwork"
+                    local hp = existing:WaitForChild("HoldPart", 1)
+                    if hp then
+                        local rigid = hp:FindFirstChild("RigidConstraint")
+                        local hold = hp:FindFirstChild("HoldItemRemoteFunction")
+                        local drop = hp:FindFirstChild("DropItemRemoteFunction")
+                        if rigid and hold and drop then
+                            if rigid.Attachment1 ~= nil and rigid.Attachment1.Parent and rigid.Attachment1.Parent.Parent and rigid.Attachment1.Parent.Parent.Name ~= LocalPlayer.Name then 
+                                DestroyT(existing)
+                            else
+                                for _, part in existing:QueryDescendants("BasePart") do
+                                    if part:IsA("MeshPart") or part.Name == "Part" then
+                                        part.Transparency = AntiState.AntiNetTransparency
+                                    end
+                                end
+                                local c = GetChar()
+                                task.spawn(function() pcall(function() hold:InvokeServer(existing, c) end) end)
+                                task.spawn(function() 
+                                    task.wait(AntiState.AntiNetDelay) 
+                                    pcall(function() drop:InvokeServer(existing, CFrame.new(52, 1488, 67), Vector3.zero) end)
+                                end)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function StartLoopTP()
+    task.spawn(function()
+        while AntiState.LoopTP do
+            task.wait(0.01)
+            local _, h, hum = GetHRH()
+            if h and hum and hum.Health > 0 then
+                local origCF = h.CFrame
+                while AntiState.LoopTP and h and hum and hum.Health > 0 do
+                    Teleport(h, CFrame.new(math.random(-500, 500), -8, math.random(-500, 500)), CFrame.new())
+                    task.wait(0.01)
+                end
+                if h and hum and hum.Health > 0 then Teleport(h, origCF, CFrame.new()) end
+            end
+        end
+    end)
+end
+
+local Dragonic = {
+    SelectedPlayer = nil,
+    IsRagdollActive = false,
+    RagdollMonitorTask = nil,
+}
+
+local function DragonicGetLocalChar() return LocalPlayer.Character end
+local function DragonicGetHRP()
+    local c = DragonicGetLocalChar()
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function DragonicGetToysFolder()
+    return Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+end
+
+local function DragonicDestroyAllPencils()
+    local folder = DragonicGetToysFolder()
+    if not folder then return end
+    for _, child in folder:GetChildren() do
+        if child.Name == "ToolPencil" then
+            pcall(function() DestroyToyRemote:FireServer(child) end)
+        end
+    end
+end
+
+local function DragonicCountPencils()
+    local folder = DragonicGetToysFolder()
+    if not folder then return 0 end
+    local count = 0
+    for _, child in folder:GetChildren() do
+        if child.Name == "ToolPencil" then count += 1 end
+    end
+    return count
+end
+
+local function DragonicIsPencilWelded()
+    local folder = DragonicGetToysFolder()
+    if not folder then return false end
+    local target = Players:FindFirstChild(Dragonic.SelectedPlayer)
+    if not target or not target.Character then return false end
+    local targetHead = target.Character:FindFirstChild("Head")
+    if not targetHead then return false end
+    for _, child in folder:GetChildren() do
+        if child.Name == "ToolPencil" then
+            local sp = child:FindFirstChild("StickyPart")
+            if sp then
+                local weld = sp:FindFirstChild("StickyWeld")
+                if weld and weld.Part1 == targetHead then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function DragonicSpawnPencil()
+    local hrp = DragonicGetHRP()
+    if not hrp then return nil end
+    local spawnPos = hrp.CFrame * CFrame.new(0, 14, 20)
+    local folder = DragonicGetToysFolder()
+    if not folder then return nil end
+    local spawned = nil
+    local conn
+    conn = folder.ChildAdded:Connect(function(child)
+        if child.Name == "ToolPencil" then
+            spawned = child
+            conn:Disconnect()
+        end
+    end)
+    task.spawn(function()
+        pcall(function() SpawnToyRemoteFunction:InvokeServer("ToolPencil", spawnPos, Vector3.zero) end)
+    end)
+    local start = tick()
+    repeat task.wait(0.05) until spawned or (tick() - start) > 3
+    if conn then pcall(function() conn:Disconnect() end) end
+    return spawned
+end
+
+local function DragonicSetNetOwnerPencil(part)
+    if not part then return end
+    pcall(function()
+        SetNetworkOwner:FireServer(part, part.CFrame)
+        SetNetworkOwner:FireServer(part, part.CFrame)
+        SetNetworkOwner:FireServer(part, part.CFrame)
+        SetNetworkOwner:FireServer(part, part.CFrame)
+        SetNetworkOwner:FireServer(part, part.CFrame)
+    end)
+end
+
+local function DragonicDoSticky()
+    if not Dragonic.SelectedPlayer or Dragonic.SelectedPlayer == "" then return false end
+    local target = Players:FindFirstChild(Dragonic.SelectedPlayer)
+    if not target or not target.Character then return false end
+    local targetHead = target.Character:FindFirstChild("Head")
+    if not targetHead then return false end
+    DragonicDestroyAllPencils()
+    task.wait(0.05)
+    local pencil = DragonicSpawnPencil()
+    if not pencil then return false end
+    local soundPart = pencil:FindFirstChild("SoundPart")
+    local stickyPart = pencil:FindFirstChild("StickyPart")
+    if soundPart then DragonicSetNetOwnerPencil(soundPart) end
+    task.wait(0.05)
+    if stickyPart then
+        pcall(function()
+            StickyPartEvent:FireServer(stickyPart, targetHead, CFrame.new(0, 0/0, 0))
+            StickyPartEvent:FireServer(stickyPart, targetHead, CFrame.new(0, 0/0, 0))
+        end)
+        task.wait(0.5)
+        if not DragonicIsPencilWelded() then
+            DragonicDestroyAllPencils()
+            task.wait(0.05)
+            DragonicDoSticky()
+        end
+        return true
+    end
+    return false
+end
+
+local function DragonicPencilMonitor()
+    while Dragonic.IsRagdollActive do
+        local count = DragonicCountPencils()
+        if count == 0 then
+            DragonicDoSticky()
+        elseif count >= 2 then
+            DragonicDestroyAllPencils()
+            task.wait(0.05)
+            DragonicDoSticky()
+        elseif count == 1 then
+            if not DragonicIsPencilWelded() then
+                DragonicDestroyAllPencils()
+                task.wait(0.05)
+                DragonicDoSticky()
+            end
+        end
+        task.wait(0.1)
+    end
+end
+
+local function DragonicStartRagdollKill()
+    if not Dragonic.SelectedPlayer or Dragonic.SelectedPlayer == "" then return end
+    Dragonic.IsRagdollActive = true
+    DragonicDoSticky()
+    local target = Players:FindFirstChild(Dragonic.SelectedPlayer)
+    if target then
+        target.CharacterAdded:Connect(function()
+            if Dragonic.IsRagdollActive then DragonicDoSticky() end
+        end)
+    end
+    Dragonic.RagdollMonitorTask = task.spawn(DragonicPencilMonitor)
+end
+
+local function DragonicStopRagdollKill()
+    Dragonic.IsRagdollActive = false
+    if Dragonic.RagdollMonitorTask then
+        task.cancel(Dragonic.RagdollMonitorTask)
+        Dragonic.RagdollMonitorTask = nil
+    end
+    DragonicDestroyAllPencils()
+end
+
+local Banana = {
+    IsLooping = false,
+    LoopConnection = nil,
+    MonitorConnection = nil,
+    CurrentBanana = nil,
+    IsTargetDead = false,
+}
+
+local function BananaSpawn()
+    local hrp = DragonicGetHRP()
+    if not hrp then return nil end
+    local spawnPos = hrp.CFrame * CFrame.new(0, 14, 20)
+    local folder = DragonicGetToysFolder()
+    if not folder then return nil end
+    local spawned = nil
+    local conn
+    conn = folder.ChildAdded:Connect(function(child)
+        if child.Name == "FoodBanana" then
+            spawned = child
+            conn:Disconnect()
+        end
+    end)
+    task.spawn(function()
+        pcall(function() SpawnToyRemoteFunction:InvokeServer("FoodBanana", spawnPos, Vector3.zero) end)
+    end)
+    local start = tick()
+    repeat task.wait(0.05) until spawned or (tick() - start) > 3
+    if conn then pcall(function() conn:Disconnect() end) end
+    return spawned
+end
+
+local function BananaHold(banana)
+    if not banana then return end
+    local holdPart = banana:FindFirstChild("HoldPart")
+    if not holdPart then return end
+    local holdRemote = holdPart:FindFirstChild("HoldItemRemoteFunction")
+    if not holdRemote then return end
+    local c = DragonicGetLocalChar()
+    if not c then return end
+    for i = 1, 5 do
+        if not banana or not banana.Parent then break end
+        local ok = pcall(function() return holdRemote:InvokeServer(banana, c) end)
+        if ok then return true end
+        task.wait(0.05)
+    end
+    return false
+end
+
+local function BananaUse(banana)
+    if not banana then return end
+    if not HoldEvents then return end
+    local use = HoldEvents:FindFirstChild("Use")
+    if not use then return end
+    pcall(function() use:FireServer(banana) end)
+end
+
+local function BananaDrop(banana)
+    if not banana then return end
+    local holdPart = banana:FindFirstChild("HoldPart")
+    if not holdPart then return end
+    local dropRemote = holdPart:FindFirstChild("DropItemRemoteFunction")
+    if not dropRemote then return end
+    local hrp = DragonicGetHRP()
+    if not hrp then return end
+    local dropPos = hrp.CFrame * CFrame.new(0, 15, 0)
+    pcall(function() dropRemote:InvokeServer(banana, dropPos, dropPos) end)
+end
+
+local function BananaGetTargetLeg()
+    if not Dragonic.SelectedPlayer then return nil end
+    local target = Players:FindFirstChild(Dragonic.SelectedPlayer)
+    if not target or not target.Character then return nil end
+    return target.Character:FindFirstChild("Left Leg")
+end
+
+local function BananaGetTargetHealth()
+    if not Dragonic.SelectedPlayer then return 0 end
+    local target = Players:FindFirstChild(Dragonic.SelectedPlayer)
+    if not target or not target.Character then return 0 end
+    local hum = target.Character:FindFirstChildOfClass("Humanoid")
+    return hum and hum.Health or 0
+end
+
+local function BananaFullCycle()
+    if not Dragonic.SelectedPlayer or Dragonic.SelectedPlayer == "" then return false end
+    local banana = BananaSpawn()
+    if not banana then return false end
+    BananaHold(banana)
+    task.wait(0.05)
+    BananaHold(banana)
+    task.wait(0.05)
+    task.wait(0.5)
+    BananaUse(banana)
+    task.wait(2.3)
+    BananaDrop(banana)
+    task.wait(0.05)
+    BananaDrop(banana)
+    task.wait(0.3)
+    return banana
+end
+
+local function BananaRestartLoop(banana)
+    if Banana.LoopConnection then
+        Banana.LoopConnection:Disconnect()
+        Banana.LoopConnection = nil
+    end
+    Banana.CurrentBanana = banana
+    local hitboxPart = banana:FindFirstChild("HitboxPart")
+    if not hitboxPart then return end
+    Banana.LoopConnection = RunService.Heartbeat:Connect(function()
+        if not Banana.IsLooping then
+            BananaStopLoop()
+            return
+        end
+        if not Banana.CurrentBanana or not Banana.CurrentBanana.Parent then return end
+        local folder = DragonicGetToysFolder()
+        local bananaExists = false
+        if folder then
+            for _, child in folder:GetChildren() do
+                if child.Name == "FoodBanana" then
+                    bananaExists = true
+                    Banana.CurrentBanana = child
+                    hitboxPart = child:FindFirstChild("HitboxPart")
+                    break
+                end
+            end
+        end
+        if not bananaExists or not hitboxPart then
+            if Banana.LoopConnection then
+                Banana.LoopConnection:Disconnect()
+                Banana.LoopConnection = nil
+            end
+            Banana.CurrentBanana = nil
+            return
+        end
+        local hrp = DragonicGetHRP()
+        if not hrp then return end
+        local targetPos, targetCFrame
+        local health = BananaGetTargetHealth()
+        if health <= 0 then
+            Banana.IsTargetDead = true
+            targetPos = hrp.CFrame * CFrame.new(0, 7, 0)
+            targetCFrame = CFrame.new(targetPos.Position)
+        else
+            Banana.IsTargetDead = false
+            local leg = BananaGetTargetLeg()
+            if leg then
+                targetPos = leg.CFrame * CFrame.new(0, 0.5, 0)
+                targetCFrame = leg.CFrame
+            else
+                targetPos = hrp.CFrame * CFrame.new(0, 7, 0)
+                targetCFrame = CFrame.new(targetPos.Position)
+            end
+        end
+        pcall(function() SetNetworkOwner:FireServer(hitboxPart, hitboxPart.CFrame) end)
+        pcall(function() DestroyGrabLine:FireServer(hitboxPart) end)
+        local bp = hitboxPart:FindFirstChild("BodyPosition")
+        if bp then
+            bp.Position = targetPos.Position
+        else
+            bp = Instance.new("BodyPosition")
+            bp.P = 10000; bp.D = 100
+            bp.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+            bp.Position = targetPos.Position
+            bp.Parent = hitboxPart
+        end
+        local bg = hitboxPart:FindFirstChild("BodyGyro")
+        if bg then
+            bg.CFrame = targetCFrame
+        else
+            bg = Instance.new("BodyGyro")
+            bg.P = 10000; bg.D = 100
+            bg.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+            bg.CFrame = targetCFrame
+            bg.Parent = hitboxPart
+        end
+    end)
+end
+
+local function BananaStartLoop()
+    if Banana.IsLooping then return end
+    if not Dragonic.SelectedPlayer or Dragonic.SelectedPlayer == "" then return end
+    Banana.IsLooping = true
+    Banana.IsTargetDead = false
+    local banana = BananaFullCycle()
+    if banana then BananaRestartLoop(banana) end
+    Banana.MonitorConnection = RunService.Heartbeat:Connect(function()
+        if not Banana.IsLooping then return end
+        local folder = DragonicGetToysFolder()
+        local bananaExists = false
+        if folder then
+            for _, child in folder:GetChildren() do
+                if child.Name == "FoodBanana" then bananaExists = true; break end
+            end
+        end
+        if not bananaExists then
+            if Banana.LoopConnection then
+                Banana.LoopConnection:Disconnect()
+                Banana.LoopConnection = nil
+            end
+            task.wait(0.05)
+            local newBanana = BananaFullCycle()
+            if newBanana then BananaRestartLoop(newBanana) end
+        end
+    end)
+end
+
+function BananaStopLoop()
+    Banana.IsLooping = false
+    if Banana.LoopConnection then
+        Banana.LoopConnection:Disconnect()
+        Banana.LoopConnection = nil
+    end
+    if Banana.MonitorConnection then
+        Banana.MonitorConnection:Disconnect()
+        Banana.MonitorConnection = nil
+    end
+    if Banana.CurrentBanana then
+        pcall(function() DestroyToyRemote:FireServer(Banana.CurrentBanana) end)
+        local hitboxPart = Banana.CurrentBanana:FindFirstChild("HitboxPart")
+        if hitboxPart then
+            local bp = hitboxPart:FindFirstChild("BodyPosition")
+            if bp then bp:Destroy() end
+            local bg = hitboxPart:FindFirstChild("BodyGyro")
+            if bg then bg:Destroy() end
+        end
+        Banana.CurrentBanana = nil
+    end
+    local folder = DragonicGetToysFolder()
+    if folder then
+        for _, child in folder:GetChildren() do
+            if child.Name == "FoodBanana" then
+                pcall(function() DestroyToyRemote:FireServer(child) end)
+            end
+        end
+    end
+end
+
+local EXCLUDE = {}
+
+local VoidGrabEvents = ReplicatedStorage:WaitForChild("GrabEvents")
+local VoidSetNetworkOwner = VoidGrabEvents:WaitForChild("SetNetworkOwner")
+local VoidDestroyGrabLine = VoidGrabEvents:FindFirstChild("DestroyGrabLine")
+
+local VoidOriginalFallenHeight = workspace.FallenPartsDestroyHeight
+local VoidFallenPartsDestroyHeight = 0/0
+pcall(function() workspace.FallenPartsDestroyHeight = VoidFallenPartsDestroyHeight end)
+
+local VoidPartOwnerCache = setmetatable({}, { __mode = "k" })
+local VoidStates = {}
+local VoidDirectGrab = false
+local VoidDestroyVoid = true
+local VoidDestroyThread = nil
+local VoidKillingPlayers = {}
+
+local function VoidChar(arg)
+    if arg == nil then arg = LocalPlayer end
+    if arg then
+        local c = arg.Character
+        if c then
+            local hrp = c:FindFirstChild("realHrp") or c:FindFirstChild("HumanoidRootPart")
+            local hum = c:FindFirstChild("Humanoid")
+            return c, hrp, hum
+        end
+    end
+end
+
+local function VoidGetMagnitude(a, b)
+    if not a or not b then return end
+    return (a.Position - b.Position).Magnitude
+end
+
+local function VoidIsPartOwner(arg)
+    if not (arg and arg:IsA("BasePart")) then return end
+    local c = VoidPartOwnerCache[arg]
+    if c and c.Parent then return c.Value == LocalPlayer.Name end
+    local p = arg.Parent
+    local head = arg.Name == "HumanoidRootPart" and p and p:FindFirstChild("Head")
+    head = head and head:FindFirstChild("PartOwner")
+    if head and head.Value == LocalPlayer.Name then
+        VoidPartOwnerCache[arg] = head; return true
+    end
+    local po = arg:FindFirstChild("PartOwner")
+    if po and po.Value == LocalPlayer.Name then
+        VoidPartOwnerCache[arg] = po; return true
+    end
+    p = p and p:FindFirstChild("PartOwner", true)
+    if p then VoidPartOwnerCache[arg] = p; return p.Value == LocalPlayer.Name end
+    return false
+end
+
+local function VoidFindNicePart(m)
+    if not m or not m:IsA("Model") then return end
+    local best
+    for _, v in ipairs(m:QueryDescendants("BasePart")) do
+        if v.CanQuery and not v.Anchored and v.Name ~= "Button" then
+            best = best or v
+            if (v.AssemblyRootPart or v) == v then return v end
+        end
+    end
+    return best
+end
+
+local function VoidPivotTo(m, cf)
+    if not m or not m:IsA("Model") or typeof(cf) ~= "CFrame" then return false end
+    local delta = cf * m:GetPivot():Inverse()
+    local parts = m:QueryDescendants("BasePart")
+    local upd = {}
+    for i, v in ipairs(parts) do
+        local root = v:IsDescendantOf(m) and v.AssemblyRootPart
+        if root and not v.Anchored and not root.Anchored then
+            upd[i] = delta * v.CFrame
+        end
+    end
+    for k, v in pairs(upd) do parts[k].CFrame = v end
+    return true
+end
+
+local function VoidPredictCFrame(arg, cf)
+    return cf or arg.CFrame
+end
+
+local function VoidGrab(arg, cf2)
+    local _, hrp, hum = VoidChar()
+    if not hrp or not hum or hum.Health == 0 or not arg or not arg.Parent or not arg:IsA("BasePart") then return end
+    local base = (cf2 or hrp.CFrame) * CFrame.new(0, 1.593, 0)
+    local goal = VoidPredictCFrame(arg)
+    if not VoidDirectGrab then
+        goal = CFrame.new(base.Position, goal.Position)
+    end
+    VoidSetNetworkOwner:FireServer(arg, goal)
+end
+
+local function VoidSNO(arg, timeout, cond)
+    local ch, hrp, hum = VoidChar()
+    local head = ch and ch:FindFirstChild("Head")
+    local rag  = hum and hum:FindFirstChild("Ragdolled")
+    if not (head and rag and hrp and hum and hum.Health > 0) then return false end
+    if not arg or not arg:IsA("BasePart") or not arg.Parent then return false end
+    if VoidGetMagnitude(arg, workspace.SpawnLocation) > 10000000 then return false end
+    if VoidIsPartOwner(arg) then return true end
+    if VoidStates.Owning or (cond and not cond()) then return false end
+
+    local far = (hrp.Position - arg.Position).Magnitude >= 31
+    local f_h, f_hrp, f_pin = CFrame.new(), CFrame.new(), CFrame.new()
+    local conn
+
+    local function pinClient()
+        f_hrp, f_h, f_pin = hrp.CFrame, head.CFrame, hrp.CFrame
+        RunService:BindToRenderStep("RSCClient", Enum.RenderPriority.Camera.Value - 1, function()
+            hrp.CFrame = f_hrp
+            head.CFrame = f_h
+        end)
+        conn = RunService.Heartbeat:Connect(function()
+            f_hrp, f_h = hrp.CFrame, head.CFrame
+            hrp.CFrame, head.CFrame = f_pin, f_pin
+        end)
+    end
+    local function unpinClient()
+        RunService:UnbindFromRenderStep("RSCClient")
+        if conn then conn:Disconnect(); conn = nil end
+        head.CFrame, hrp.CFrame = f_h, f_hrp
+    end
+
+    VoidStates.Owning = true
+    local ok, err = pcall(function()
+        if far then pinClient() end
+        timeout = timeout or 0.65
+        local deadline = tick() + timeout
+        while arg.Parent and not VoidIsPartOwner(arg)
+              and hum.Health ~= 0 and hrp.Parent and (not cond or cond()) and tick() < deadline do
+            if far then f_pin = VoidPredictCFrame(arg) - Vector3.new(0, 22, 0) end
+            RunService.Heartbeat:Wait()
+            VoidGrab(arg, far and f_pin or nil)
+        end
+    end)
+    if far then pcall(unpinClient) end
+    VoidStates.Owning = false
+    if not ok then warn(err) end
+    return VoidIsPartOwner(arg)
+end
+
+local function VoidRNO(part)
+    if VoidDestroyGrabLine and part then
+        pcall(function() VoidDestroyGrabLine:FireServer(part) end)
+    end
+end
+
+local function VoidDestroyObject(model, part)
+    if not model or not model:IsA("Model") then return end
+    part = part or VoidFindNicePart(model)
+    if not part or part.Anchored or not VoidSNO(part) then return end
+
+    workspace.FallenPartsDestroyHeight = VoidFallenPartsDestroyHeight
+    VoidPivotTo(model, CFrame.new(0, -11111, 0))
+
+    if VoidDestroyThread then task.cancel(VoidDestroyThread) end
+    VoidDestroyThread = task.delay(
+        math.clamp(LocalPlayer:GetNetworkPing() + 0.05, 0.08, 0.25),
+        function()
+            workspace.FallenPartsDestroyHeight = -10000
+            task.wait()
+            workspace.FallenPartsDestroyHeight = VoidDestroyVoid and (0/0) or -100
+            VoidDestroyThread = nil
+        end
+    )
+    task.delay(0.5, VoidRNO, part)
+    return true
+end
+
+local function VoidKill(player)
+    local ch, hrp, hum = VoidChar(player)
+    if hum and hum.Health ~= 0 and hrp
+       and VoidGetMagnitude(workspace.SpawnLocation, hrp) < 15000
+       and not VoidKillingPlayers[ch] then
+        hum.BreakJointsOnDeath = false
+        hum:ChangeState(Enum.HumanoidStateType.Dead)
+        VoidKillingPlayers[ch] = true
+        task.spawn(function()
+            VoidDestroyObject(ch, hrp)
+        end)
+        task.delay(0.15, function() VoidKillingPlayers[ch] = nil end)
+    end
+end
+
+local excludeSet = {}
+for _, v in ipairs(EXCLUDE) do
+    excludeSet[v] = true
+end
+
+local function isExcluded(p)
+    return excludeSet[p.Name] or excludeSet[p.UserId]
+end
+
+local VoidLoopKillActive = false
+
+local LagState = {
+    Line = false, Packet = false,
+    LinesAmount = 5,
+    LinePosX = -2.3e9, LinePosZ = -2.3e9,
+    PacketPrefix = "LEVIUS | ",
+    PacketMultipler = 50000,
+    PacketInterval = 1,
+    AntiDetect = false,
+    LineThread = nil, PacketThread = nil,
+}
+
+local function StartLineLag()
+    if LagState.LineThread then task.cancel(LagState.LineThread); LagState.LineThread = nil end
+    LagState.Line = true
+    LagState.LineThread = task.spawn(function()
+        while LagState.Line do
+            for i = 1, LagState.LinesAmount do
+                CreateGrabLine:FireServer(Workspace.SpawnLocation, CFrame.new(LagState.LinePosX, 0, LagState.LinePosZ))
+            end
+            task.wait(0.001)
+        end
+    end)
+end
+
+local function StopLineLag()
+    LagState.Line = false
+    if LagState.LineThread then task.cancel(LagState.LineThread); LagState.LineThread = nil end
+end
+
+local function StartPacketLag()
+    if LagState.PacketThread then task.cancel(LagState.PacketThread); LagState.PacketThread = nil end
+    LagState.Packet = true
+    LagState.PacketThread = task.spawn(function()
+        while LagState.Packet do
+            local payload = LagState.PacketPrefix .. string.rep("0", LagState.PacketMultipler - #LagState.PacketPrefix)
+            if LagState.AntiDetect then
+                ExtendGrabLine:FireServer({ pitux = { payload } })
+            else
+                ExtendGrabLine:FireServer(payload)
+            end
+            task.wait(LagState.PacketInterval)
+        end
+    end)
+end
+
+local function StopPacketLag()
+    LagState.Packet = false
+    if LagState.PacketThread then task.cancel(LagState.PacketThread); LagState.PacketThread = nil end
+end
+
+local function SendOnePacket()
+    local payload = LagState.PacketPrefix .. string.rep("0", LagState.PacketMultipler - #LagState.PacketPrefix)
+    if LagState.AntiDetect then
+        ExtendGrabLine:FireServer({ pitux = { payload } })
+    else
+        ExtendGrabLine:FireServer(payload)
+    end
+end
+
+local KickAllState = { Active = false, LineSpam = false, Height = "Spawn", Whitelist = false }
+
+local function getAllOtherPlayers()
+    local list = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            if KickAllState.Whitelist then
+                local isFriend = false
+                pcall(function() isFriend = LocalPlayer:IsFriendsWith(plr.UserId) end)
+                if isFriend then continue end
+            end
+            table.insert(list, plr)
+        end
+    end
+    return list
+end
+
+local function startLineLagSpam()
+    if KickAllState.LineSpam then return end
+    KickAllState.LineSpam = true
+    task.spawn(function()
+        if not CreateGrabLine then return end
+        while KickAllState.LineSpam do
+            local sp = Workspace:FindFirstChild("SpawnLocation") or Workspace:FindFirstChild("Spawn") or (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"))
+            if sp then
+                local rx, rz = math.random(-9e9, 9e9), math.random(-9e9, 9e9)
+                for _, pos in pairs({
+                    CFrame.new(rx, 0, rz), CFrame.new(-rx, 0, -rz),
+                    CFrame.new(rx, 0, -rz), CFrame.new(-rx, 0, rz),
+                }) do
+                    pcall(function() CreateGrabLine:FireServer(sp, pos) end)
+                end
+            end
+            task.wait()
+        end
+    end)
+end
+
+local function stopLineLagSpam() KickAllState.LineSpam = false end
+
+local function ExecuteKickAllNoBlob()
+    if KickAllState.Active then
+        notifyWithSound("LEVIUS", "Kick all already running...", 2)
+        return
+    end
+    KickAllState.Active = true
+    task.spawn(function()
+        local height = (KickAllState.Height == "Heaven") and 1e9 or 25
+        local radius = (KickAllState.Height == "Heaven") and 40 or 18
+        startLineLagSpam()
+        task.wait(1)
+        local players = getAllOtherPlayers()
+        if #players == 0 then
+            stopLineLagSpam(); KickAllState.Active = false
+            notifyWithSound("LEVIUS", "Kick all: No players found!", 3)
+            return
+        end
+        local myHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not myHrp then
+            stopLineLagSpam(); KickAllState.Active = false
+            notifyWithSound("LEVIUS", "Kick all: Character missing!", 3)
+            return
+        end
+        local playerData = {}
+        for _, plr in ipairs(players) do
+            local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then table.insert(playerData, { player = plr, hrp = hrp }) end
+        end
+        if #playerData == 0 then
+            stopLineLagSpam(); KickAllState.Active = false
+            notifyWithSound("LEVIUS", "Kick all: No valid targets!", 3)
+            return
+        end
+        for _, data in ipairs(playerData) do
+            pcall(function()
+                myHrp.CFrame = data.hrp.CFrame * CFrame.new(0, 5, 5)
+                myHrp.AssemblyLinearVelocity = Vector3.zero
+            end)
+            task.wait(0.2)
+            pcall(function() SetNetworkOwner:FireServer(data.hrp, data.hrp.CFrame) end)
+            task.wait()
+        end
+
+        local angleStep = (math.pi * 2) / #playerData
+        for idx, data in ipairs(playerData) do
+            local angle = (idx - 1) * angleStep
+            local x = math.cos(angle) * radius
+            local z = math.sin(angle) * radius
+            local spawnPos = Vector3.new(x, height, z)
+
+            pcall(function()
+                data.hrp.CFrame = CFrame.new(spawnPos)
+                data.hrp.AssemblyLinearVelocity = Vector3.zero
+            end)
+
+            local bp = Instance.new("BodyPosition")
+            bp.MaxForce = Vector3.new(9e9, 9e9, 9e9); bp.P = 50000000
+            bp.Position = spawnPos; bp.Parent = data.hrp
+            task.delay(2, function() pcall(function() bp:Destroy() end) end)
+            task.wait()
+        end
+        for i = 1, 8 do
+            for _, data in ipairs(playerData) do
+                pcall(function()
+                    if CreateGrabLine then CreateGrabLine:FireServer(data.hrp, CFrame.new(0, 1e9, 0)) end
+                    task.wait()
+                    if DestroyGrabLine then DestroyGrabLine:FireServer(data.hrp) end
+                end)
+            end
+            task.wait(0.3)
+        end
+        stopLineLagSpam(); KickAllState.Active = false
+        notifyWithSound("LEVIUS", "Kick all (No blob) completed!", 3)
+    end)
+end
+
+local KickNotifyState = { Enabled = true, KickCount = 0, SoundId = nil, Time = 5 }
+
+Workspace.ChildAdded:Connect(function(child)
+    if not KickNotifyState.Enabled or child.Name ~= "BlackHoleKick" then return end
+    for _, v in Players:GetPlayers() do
+        if v ~= LocalPlayer and v.Character and v.Character:FindFirstChild("HumanoidRootPart")
+            and v.Character.HumanoidRootPart.Anchored
+            and v.Character.HumanoidRootPart.Name ~= "Kicked" then
+            local lastGrabber = "\nLast Grabber: Unknown"
+            local head = v.Character:FindFirstChild("Head")
+            local partOwner = head and head:FindFirstChild("PartOwner")
+            if partOwner then
+                local owner = Players:FindFirstChild(partOwner.Value)
+                if owner then
+                    lastGrabber = "\nLast Grabber: " .. owner.DisplayName .. " [@" .. owner.Name .. "]"
+                end
+            end
+            v.Character.HumanoidRootPart.Name = "Kicked"
+            KickNotifyState.KickCount += 1
+            notifyWithSound("LEVIUS",
+                v.DisplayName .. " [@" .. v.Name .. "] Kicked!" .. lastGrabber .. "\nTotal Kicks: " .. KickNotifyState.KickCount,
+                KickNotifyState.Time, KickNotifyState.SoundId)
+        end
+    end
+end)
+
+local MainAvatarGroup = Tabs.Main:AddLeftGroupbox("Welcome", "chess-queen")
+local thumbnail = string.format("rbxthumb://type=AvatarBust&id=%d&w=180&h=180", LocalPlayer.UserId)
+pcall(function()
+    local img = MainAvatarGroup:AddImage("MyIcon", {
+        Image = thumbnail, Height = 180, Color = Color3.new(1, 1, 1),
+        Transparency = 0, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+    })
+    task.spawn(function()
+        local holder = img and img.Holder
+        local image = holder and holder:FindFirstChildWhichIsA("ImageLabel", true)
+        if not image then return end
+        for attempt = 1, 6 do
+            if not image.Parent then return end
+            local ok, content, ready = pcall(function()
+                return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size180x180)
+            end)
+            if ok and ready and type(content) == "string" and content ~= "" then
+                image.Image = content; img.Image = content; return
+            end
+            task.wait(math.min(attempt * 0.5, 2))
+            if image.IsLoaded then return end
+        end
+        if image.Parent then image.Image = thumbnail; img.Image = thumbnail end
+    end)
+end)
+
+local hour = tonumber(os.date("%H")) or 12
+local greeting = "Night"
+if hour >= 5 and hour < 12 then greeting = "Morning"
+elseif hour >= 12 and hour < 17 then greeting = "Afternoon"
+elseif hour >= 17 and hour < 21 then greeting = "Evening"
+end
+MainAvatarGroup:AddLabel({ Text = ("%s, <b>%s</b>"):format(greeting, LocalPlayer.DisplayName), DoesWrap = true })
+MainAvatarGroup:AddDivider()
+MainAvatarGroup:AddLabel({ Text = "Welcome to <b><font color=\"#fffb00\">LEVIUS</font></b>", DoesWrap = true })
+MainAvatarGroup:AddLabel({ Text = "Private Edition", DoesWrap = true })
+
+local MainStatsGroup = Tabs.Main:AddRightGroupbox("Session Stats", "chart-no-axes-combined")
+MainStatsGroup:AddLabel("CurrentTime", { Text = "Current time: --:--", DoesWrap = true })
+MainStatsGroup:AddLabel("SessionTime", { Text = "Session: 0 seconds", DoesWrap = true })
+MainStatsGroup:AddLabel("KickCount", { Text = "Kicked players: 0", DoesWrap = true })
+
+task.spawn(function()
+    local sessionStart = tick()
+    while true do
+        pcall(function()
+            Library.Labels.CurrentTime:SetText("Current time: <b>" .. os.date("%H:%M") .. "</b>")
+            Library.Labels.SessionTime:SetText("Session: <b>" .. math.floor(tick() - sessionStart) .. " seconds</b>")
+            Library.Labels.KickCount:SetText("Kicked players: <b>" .. KickNotifyState.KickCount .. "</b>")
+        end)
+        task.wait(1)
+    end
+end)
+
+local MainServerGroup = Tabs.Main:AddRightGroupbox("Server", "server")
+local AutoRejoinEnabled = false
+local AutoRejoinJobId = game.JobId
+
+MainServerGroup:AddButton({
+    Text = "Rejoin",
+    Func = function()
+        notifyWithSound("LEVIUS", "Rejoining server...", 2)
+        local placeId = game.PlaceId
+        local jobId = game.JobId
+        if #Players:GetPlayers() <= 1 then
+            LocalPlayer:Kick("Rejoining...")
+            task.wait(0.25)
+            TeleportService:Teleport(placeId, LocalPlayer)
+        else
+            TeleportService:TeleportToPlaceInstance(placeId, jobId, LocalPlayer)
+        end
+    end,
+})
+
+MainServerGroup:AddButton({
+    Text = "Server Hop",
+    Func = function()
+        notifyWithSound("LEVIUS", "Searching for a new server...", 2)
+        task.spawn(function()
+            local placeId = game.PlaceId
+            local jobId = game.JobId
+            local ok, result = pcall(function()
+                local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(placeId)
+                return HttpService:JSONDecode(game:HttpGet(url))
+            end)
+            if not ok or not result or not result.data then
+                notifyWithSound("LEVIUS", "Failed to fetch servers!", 3); return
+            end
+            local candidates = {}
+            for _, server in ipairs(result.data) do
+                if server.id ~= jobId and server.playing < server.maxPlayers and server.playing > 0 then
+                    table.insert(candidates, server)
+                end
+            end
+            if #candidates == 0 then
+                notifyWithSound("LEVIUS", "No available servers found!", 3); return
+            end
+            local target = candidates[math.random(1, #candidates)]
+            notifyWithSound("LEVIUS", ("Hopping to server (%d/%d)..."):format(target.playing, target.maxPlayers), 2)
+            pcall(function()
+                TeleportService:TeleportToPlaceInstance(placeId, target.id, LocalPlayer)
+            end)
+        end)
+    end,
+})
+
+MainServerGroup:AddToggle("AutoRejoin", {
+    Text = "Auto Rejoin",
+    Default = false,
+    Callback = function(v) AutoRejoinEnabled = v end,
+})
+
+game:GetService("GuiService").ErrorMessageChanged:Connect(function(msg)
+    if AutoRejoinEnabled and msg and msg ~= "" then
+        local lower = tostring(msg):lower()
+        if lower:find("kicked") or lower:find("disconnected") or lower:find("error") then
+            task.wait(1)
+            pcall(function()
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, AutoRejoinJobId, LocalPlayer)
+            end)
+        end
+    end
+end)
+
+local NoBlobGroup = Tabs.Target:AddLeftGroupbox("No Blobman", "crosshair")
+
+local TargetDropdown = NoBlobGroup:AddDropdown("SelectedTarget", {
+    Text = "Select Target",
+    Values = (function()
+        local list = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " (@" .. p.Name .. ")") end
+        end
+        return list
+    end)(),
+    Default = nil, Multi = false, AllowNull = true, Searchable = true,
+    Callback = function(v)
+        local p = nil
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if (plr.DisplayName .. " (@" .. plr.Name .. ")") == v then p = plr; break end
+        end
+        Dragonic.SelectedPlayer = p and p.Name or nil
+    end,
+})
+NoBlobGroup:AddButton({ Text = "Refresh", Func = function()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " (@" .. p.Name .. ")") end
+    end
+    TargetDropdown:SetValues(list)
+end })
+
+Players.PlayerAdded:Connect(function()
+    task.wait(0.5)
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " (@" .. p.Name .. ")") end
+    end
+    TargetDropdown:SetValues(list)
+end)
+
+local GrabKickActive = false
+local function StartGrabKick(target)
+    if not target then return end
+    local myChar = LocalPlayer.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    if not myRoot then return end
+    task.spawn(function()
+        while GrabKickActive do
+            local tChar = target and target.Character
+            if not tChar then task.wait(0.5); continue end
+            local tRoot = tChar:FindFirstChild("HumanoidRootPart")
+            if not tRoot then task.wait(); continue end
+            local dist = (myRoot.Position - tRoot.Position).Magnitude
+            if dist > 25 then
+                local oldCF = myRoot.CFrame
+                myRoot.CFrame = tRoot.CFrame * CFrame.new(0, 0, 2)
+                for i = 1, 15 do SetNetworkOwner:FireServer(tRoot, tRoot.CFrame); task.wait() end
+                myRoot.CFrame = oldCF
+            end
+            SetNetworkOwner:FireServer(tRoot, tRoot.CFrame)
+            if DestroyGrabLine then DestroyGrabLine:FireServer(tRoot) end
+            tRoot.AssemblyLinearVelocity = Vector3.zero
+            tRoot.AssemblyAngularVelocity = Vector3.zero
+            local bp = tRoot:FindFirstChild("ControlBP")
+            if not bp then
+                bp = Instance.new("BodyPosition")
+                bp.Name = "ControlBP"
+                bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                bp.P = 800000
+                bp.Parent = tRoot
+            end
+            bp.Position = myRoot.Position + Vector3.new(5, 10, 5)
+            task.wait()
+        end
+        local tChar = target and target.Character
+        local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+        if tRoot and tRoot:FindFirstChild("ControlBP") then tRoot.ControlBP:Destroy() end
+    end)
+end
+
+NoBlobGroup:AddToggle("GrabKick", { Text = "Grab Kick", Default = false, Callback = function(v)
+    GrabKickActive = v
+    if v then
+        local target = GetPlayerFromDisplay(TargetDropdown.Value)
+        StartGrabKick(target)
+    end
+end })
+
+local LoopKillConfig = {
+    Interval = 0.1,
+}
+
+NoBlobGroup:AddSlider("LoopKillInterval", {
+    Text = "Loop Kill Interval (s)",
+    Default = 0.1,
+    Min = 0.02,
+    Max = 1,
+    Rounding = 2,
+    Compact = true,
+    Callback = function(v) LoopKillConfig.Interval = v end,
+})
+
+local LoopKillConnections = {}
+local LoopKillPlayerAddedConn = nil
+local LoopKillActiveThreads = {}
+
+local function CleanupLoopKillConnections()
+    for _, conn in pairs(LoopKillConnections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    LoopKillConnections = {}
+    if LoopKillPlayerAddedConn then
+        pcall(function() LoopKillPlayerAddedConn:Disconnect() end)
+        LoopKillPlayerAddedConn = nil
+    end
+    for _, threads in pairs(LoopKillActiveThreads) do
+        for _, thread in ipairs(threads) do
+            pcall(task.cancel, thread)
+        end
+    end
+    LoopKillActiveThreads = {}
+end
+
+local function OnLoopKillRespawn(plr)
+    if not VoidLoopKillActive then return end
+    
+    local currentTarget = GetPlayerFromDisplay(TargetDropdown.Value)
+    if plr ~= currentTarget then return end
+    
+    if LoopKillActiveThreads[plr] then
+        for _, thread in ipairs(LoopKillActiveThreads[plr]) do
+            pcall(task.cancel, thread)
+        end
+    end
+    LoopKillActiveThreads[plr] = {}
+    
+    for i = 1, 10 do
+        local thread = task.spawn(function()
+            local deadline = tick() + 2.5
+            while tick() < deadline do
+                if not VoidLoopKillActive then return end
+                local curTarget = GetPlayerFromDisplay(TargetDropdown.Value)
+                if plr ~= curTarget then return end
+                
+                local ch = plr.Character
+                if not ch then task.wait(); continue end
+                
+                local hum = ch:FindFirstChildOfClass("Humanoid")
+                if not hum then task.wait(); continue end
+                if hum.Health <= 0 then return end
+                
+                local hrp = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("realHrp")
+                if not hrp then task.wait(); continue end
+                
+                pcall(function()
+                    hum.BreakJointsOnDeath = false
+                    hum:ChangeState(Enum.HumanoidStateType.Dead)
+                end)
+                
+                if not VoidKillingPlayers[ch] then
+                    VoidKill(plr)
+                end
+                
+                task.wait()
+            end
+        end)
+        table.insert(LoopKillActiveThreads[plr], thread)
+    end
+end
+
+local function SetupLoopKillForPlayer(plr)
+    if plr == LocalPlayer then return end
+    if LoopKillConnections[plr] then return end
+    LoopKillConnections[plr] = plr.CharacterAdded:Connect(function(_newChar)
+        OnLoopKillRespawn(plr)
+    end)
+end
+
+LoopKillSavedCFrame = nil
+
+NoBlobGroup:AddToggle("LoopKill", {
+    Text = "Loop Kill (Target Only)",
+    Default = false,
+    Callback = function(v)
+        VoidLoopKillActive = v
+        if v then
+            local currentTarget = GetPlayerFromDisplay(TargetDropdown.Value)
+            if currentTarget and currentTarget ~= LocalPlayer and not isExcluded(currentTarget) then
+                for i = 1, 10 do
+                    task.spawn(function()
+                        local deadline = tick() + 1
+                        while tick() < deadline do
+                            if not VoidLoopKillActive then return end
+                            local t = GetPlayerFromDisplay(TargetDropdown.Value)
+                            if t == currentTarget then
+                                local ch = t.Character
+                                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+                                if hum and hum.Health > 0 then
+                                    pcall(function()
+                                        hum.BreakJointsOnDeath = false
+                                        hum:ChangeState(Enum.HumanoidStateType.Dead)
+                                    end)
+                                    if not VoidKillingPlayers[ch] then
+                                        VoidKill(t)
+                                    end
+                                end
+                            end
+                            task.wait()
+                        end
+                    end)
+                end
+            end
+            
+            for _, plr in ipairs(Players:GetPlayers()) do
+                SetupLoopKillForPlayer(plr)
+            end
+            if LoopKillPlayerAddedConn then LoopKillPlayerAddedConn:Disconnect() end
+            LoopKillPlayerAddedConn = Players.PlayerAdded:Connect(function(plr)
+                if VoidLoopKillActive then
+                    SetupLoopKillForPlayer(plr)
+                end
+            end)
+            
+            task.spawn(function()
+                while VoidLoopKillActive do
+                    local target = GetPlayerFromDisplay(TargetDropdown.Value)
+                    if target and target ~= LocalPlayer and not isExcluded(target) then
+                        local tChar = target.Character
+                        local tHum = tChar and tChar:FindFirstChild("Humanoid")
+                        if tChar and tHum and tHum.Health > 0 then
+                            pcall(function()
+                                tHum.BreakJointsOnDeath = false
+                                tHum:ChangeState(Enum.HumanoidStateType.Dead)
+                            end)
+                            if not VoidKillingPlayers[tChar] then
+                                VoidKill(target)
+                            end
+                        end
+                    end
+                    task.wait()
+                end
+            end)
+        else
+            CleanupLoopKillConnections()
+        end
+    end,
+})
+
+-- ============================================================
+-- PEN KILL
+-- ============================================================
+local PenKillActive = false
+local PenKillThread = nil
+local PenKillRespawnConn = nil
+
+NoBlobGroup:AddToggle("PenKill", {
+    Text = "Pen Kill",
+    Default = false,
+    Callback = function(v)
+        PenKillActive = v
+        if v then
+            local target = GetPlayerFromDisplay(TargetDropdown.Value)
+            if not target then
+                notifyWithSound("LEVIUS", "Select a target first!", 2)
+                Options.PenKill:SetValue(false)
+                return
+            end
+
+            if PenKillRespawnConn then PenKillRespawnConn:Disconnect() end
+            PenKillRespawnConn = target.CharacterAdded:Connect(function()
+                if PenKillActive then
+                    task.wait(0.2)
+                    local tHead = target.Character and target.Character:FindFirstChild("Head")
+                    if tHead then
+                        local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+                        if folder then
+                            for _, obj in pairs(folder:GetChildren()) do
+                                if obj.Name == "ToolPencil" then
+                                    pcall(function() DestroyT(obj) end)
+                                end
+                            end
+                        end
+                        task.wait(0.05)
+                        local _, root = GetHRH()
+                        if not root then return end
+                        local spawnPos = root.CFrame * CFrame.new(0, 14, 20)
+                        folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+                        if not folder then return end
+
+                        local newPencil = nil
+                        local conn = folder.ChildAdded:Connect(function(child)
+                            if child.Name == "ToolPencil" then
+                                newPencil = child
+                                conn:Disconnect()
+                            end
+                        end)
+
+                        task.spawn(function()
+                            pcall(function() SpawnToyRemoteFunction:InvokeServer("ToolPencil", spawnPos, Vector3.zero) end)
+                        end)
+
+                        local startTime = tick()
+                        repeat task.wait(0.05) until newPencil or (tick() - startTime) > 3
+                        if conn then pcall(function() conn:Disconnect() end) end
+                        if not newPencil then return end
+
+                        local soundPart = newPencil:FindFirstChild("SoundPart")
+                        local stickyPart = newPencil:FindFirstChild("StickyPart")
+
+                        if soundPart then
+                            pcall(function()
+                                for _ = 1, 5 do SetNetworkOwner:FireServer(soundPart, soundPart.CFrame) end
+                            end)
+                        end
+                        task.wait(0.05)
+                        if stickyPart then
+                            pcall(function()
+                                StickyPartEvent:FireServer(stickyPart, tHead, CFrame.new(0, 0/0, 0))
+                                StickyPartEvent:FireServer(stickyPart, tHead, CFrame.new(0, 0/0, 0))
+                            end)
+                        end
+                    end
+                end
+            end)
+
+            if PenKillThread then task.cancel(PenKillThread) end
+            PenKillThread = task.spawn(function()
+                while PenKillActive do
+                    local target = GetPlayerFromDisplay(TargetDropdown.Value)
+                    local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+                    local count = 0
+                    if folder then
+                        for _, obj in pairs(folder:GetChildren()) do
+                            if obj.Name == "ToolPencil" then count = count + 1 end
+                        end
+                    end
+
+                    local isWelded = false
+                    if folder and target and target.Character then
+                        local tHead = target.Character:FindFirstChild("Head")
+                        if tHead then
+                            for _, obj in pairs(folder:GetChildren()) do
+                                if obj.Name == "ToolPencil" then
+                                    local sPart = obj:FindFirstChild("StickyPart")
+                                    if sPart then
+                                        local weld = sPart:FindFirstChild("StickyWeld")
+                                        if weld and weld.Part1 == tHead then
+                                            isWelded = true
+                                            break
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+
+                    if count == 0 or count >= 2 or (count == 1 and not isWelded) then
+                        if folder then
+                            for _, obj in pairs(folder:GetChildren()) do
+                                if obj.Name == "ToolPencil" then
+                                    pcall(function() DestroyT(obj) end)
+                                end
+                            end
+                        end
+                        task.wait(0.05)
+
+                        if target and target.Character then
+                            local tHead = target.Character:FindFirstChild("Head")
+                            local _, root = GetHRH()
+                            if tHead and root then
+                                local spawnPos = root.CFrame * CFrame.new(0, 14, 20)
+                                folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+                                if folder then
+                                    local newPencil = nil
+                                    local conn = folder.ChildAdded:Connect(function(child)
+                                        if child.Name == "ToolPencil" then                                            newPencil = child
+                                            conn:Disconnect()
+                                        end
+                                    end)
+
+                                    task.spawn(function()
+                                        pcall(function() SpawnToyRemoteFunction:InvokeServer("ToolPencil", spawnPos, Vector3.zero) end)
+                                    end)
+
+                                    local startTime = tick()
+                                    repeat task.wait(0.05) until newPencil or (tick() - startTime) > 3
+                                    if conn then pcall(function() conn:Disconnect() end) end
+
+                                    if newPencil then
+                                        local soundPart = newPencil:FindFirstChild("SoundPart")
+                                        local stickyPart = newPencil:FindFirstChild("StickyPart")
+
+                                        if soundPart then
+                                            pcall(function()
+                                                for _ = 1, 5 do SetNetworkOwner:FireServer(soundPart, soundPart.CFrame) end
+                                            end)
+                                        end
+
+                                        task.wait(0.05)
+
+                                        if stickyPart then
+                                            pcall(function()
+                                                StickyPartEvent:FireServer(stickyPart, tHead, CFrame.new(0, 0/0, 0))
+                                                StickyPartEvent:FireServer(stickyPart, tHead, CFrame.new(0, 0/0, 0))
+                                            end)
+                                            task.wait(0.5)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    task.wait(0.1)
+                end
+            end)
+        else
+            if PenKillThread then
+                task.cancel(PenKillThread)
+                PenKillThread = nil
+            end
+            if PenKillRespawnConn then
+                PenKillRespawnConn:Disconnect()
+                PenKillRespawnConn = nil
+            end
+            local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+            if folder then
+                for _, obj in pairs(folder:GetChildren()) do
+                    if obj.Name == "ToolPencil" then
+                        pcall(function() DestroyT(obj) end)
+                    end
+                end
+            end
+        end
+    end,
+})
+
+NoBlobGroup:AddToggle("RagdollKill", {
+    Text = "Ragdoll Kill",
+    Default = false,
+    Callback = function(v)
+        if v then
+            if not Dragonic.SelectedPlayer or Dragonic.SelectedPlayer == "" then
+                notifyWithSound("LEVIUS", "Select a target first!", 2); return
+            end
+            DragonicStartRagdollKill()
+        else
+            DragonicStopRagdollKill()
+        end
+    end,
+})
+NoBlobGroup:AddToggle("LoopBanana", {
+    Text = "Loop Banana",
+    Default = false,
+    Callback = function(v)
+        if v then
+            if not Dragonic.SelectedPlayer or Dragonic.SelectedPlayer == "" then
+                notifyWithSound("LEVIUS", "Select a target first!", 2); return
+            end
+            BananaStopLoop(); BananaStartLoop()
+        else
+            BananaStopLoop()
+        end
+    end,
+})
+
+-- =====================================================
+-- NEW: Anti Kill (anchor stomp + blobkill burst)
+-- =====================================================
+local AKill = (function()
+    local Players = game:GetService("Players")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local Workspace = game:GetService("Workspace")
+    local RunService = game:GetService("RunService")
+    local LocalPlayer = Players.LocalPlayer
+
+    local antiGrabActive = false
+    local antiGrabRenderConn = nil
+    local antiGrabCharConn = nil
+
+    local GRAB_ANIMATION_ID = "rbxassetid://7047322890"
+
+    local STOMP_DURATION       = 1.2
+    local SELF_ANCHOR_STRENGTH = 3
+    local stompActive          = false
+    local stompEndTime         = 0
+    local stompCooldownUntil   = 0
+    local stompConnectionStep  = nil
+    local stompConnectionBeat  = nil
+    local stompSaved           = {}
+    local stompSavedParts      = {}
+    local stompSavedJoints     = {}
+    local stompFixedCFrame     = nil
+
+    local TORSO_NAMES = { "HumanoidRootPart", "Torso", "UpperTorso", "LowerTorso", "Chest" }
+
+    local BLOBKILL_DURATION    = 1.2
+    local blobkillBurstActive  = false
+    local blobkillBurstTask    = nil
+    local blobkillBurstEndTime = 0
+
+    local RAGDOLL_DURATION    = 1.2
+    local ragdollBurstActive  = false
+    local ragdollBurstTask    = nil
+    local ragdollBurstEndTime = 0
+
+    local watchedParts = {}
+    local partOwnerConns = {}
+
+    -- forward decl
+    local StartStomp, EndStomp, StopGrabAnimation, ApplyStompFrame
+
+    local function watchPart(part)
+        if watchedParts[part] then return end
+        if not part:IsA("BasePart") then return end
+        if not part:FindFirstChild("PartOwner") then return end
+        watchedParts[part] = true
+        local owner = part.PartOwner
+        partOwnerConns[part] = owner:GetPropertyChangedSignal("Value"):Connect(function()
+            if not antiGrabActive then return end
+            if owner.Value ~= "" then
+                local char = LocalPlayer.Character
+                if char then
+                    StartStomp(char)
+                    pcall(function()
+                        ReplicatedStorage.CharacterEvents.Struggle:FireServer(LocalPlayer)
+                        local rootPart = char:FindFirstChild("HumanoidRootPart")
+                        if rootPart then
+                            ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(rootPart, 0.00000000001)
+                        end
+                    end)
+                    StopGrabAnimation(char)
+                end
+            end
+        end)
+    end
+
+    local function unwatchPart(part)
+        if partOwnerConns[part] then partOwnerConns[part]:Disconnect(); partOwnerConns[part] = nil end
+        watchedParts[part] = nil
+    end
+
+    local function setupCharacterWatch(character)
+        if not character then return end
+        for _, d in ipairs(character:GetDescendants()) do watchPart(d) end
+        character.DescendantAdded:Connect(function(d)
+            if antiGrabActive then watchPart(d) end
+        end)
+        character.DescendantRemoving:Connect(function(d) unwatchPart(d) end)
+    end
+
+    local function teardownCharacterWatch()
+        for part in pairs(watchedParts) do unwatchPart(part) end
+        watchedParts = {}
+        partOwnerConns = {}
+    end
+
+    local function IsGrabbed(character)
+        if not character then return false end
+        for _, part in pairs(character:GetChildren()) do
+            if part:FindFirstChild("PartOwner") and part.PartOwner.Value ~= "" then return true, part end
+        end
+        return false, nil
+    end
+
+    local function IsRagdolled(character)
+        if not character then return false end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then return false end
+        local state = humanoid:GetState()
+        if state == Enum.HumanoidStateType.Ragdoll or state == Enum.HumanoidStateType.Physics or state == Enum.HumanoidStateType.FallingDown then
+            return true
+        end
+        return false
+    end
+
+    StopGrabAnimation = function(character)
+        if not character then return end
+        local humanoid = character:FindFirstChild("Humanoid")
+        if not humanoid then return end
+        for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+            if track.Animation and track.Animation.AnimationId == GRAB_ANIMATION_ID then track:Stop() end
+        end
+    end
+
+    local function GetTorsoParts(character)
+        local parts = {}
+        if not character then return parts end
+        for _, name in ipairs(TORSO_NAMES) do
+            local p = character:FindFirstChild(name)
+            if p and p:IsA("BasePart") then table.insert(parts, p) end
+        end
+        return parts
+    end
+
+    local function AntiBlobmanKillStep()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hum = char:FindFirstChild("Humanoid")
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hum or not hrp or hum.Health <= 0 then return end
+        hum.Sit = true
+        hum:ChangeState(Enum.HumanoidStateType.Running)
+        local camera = Workspace.CurrentCamera
+        if camera then
+            local lookVec = camera.CFrame.LookVector
+            hrp.CFrame = CFrame.new(hrp.Position, hrp.Position + Vector3.new(lookVec.X, 0, lookVec.Z))
+        end
+    end
+
+    local function TriggerAntiBlobmanKillBurst()
+        blobkillBurstEndTime = tick() + BLOBKILL_DURATION
+        if blobkillBurstActive then return end
+        blobkillBurstActive = true
+        blobkillBurstTask = task.spawn(function()
+            while blobkillBurstActive do
+                pcall(AntiBlobmanKillStep)
+                if tick() >= blobkillBurstEndTime then blobkillBurstActive = false; break end
+                task.wait()
+            end
+            blobkillBurstTask = nil
+        end)
+    end
+
+    local function StopAntiBlobmanKillBurst()
+        blobkillBurstActive = false
+        if blobkillBurstTask then task.cancel(blobkillBurstTask); blobkillBurstTask = nil end
+    end
+
+    local function RagdollBurstStep()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local rp = char:FindFirstChild("HumanoidRootPart")
+        if not hum or not rp or hum.Health <= 0 then return end
+        hum:ChangeState(Enum.HumanoidStateType.Ragdoll)
+        hum.PlatformStand = true
+        rp.AssemblyLinearVelocity = Vector3.zero
+        rp.AssemblyAngularVelocity = Vector3.zero
+    end
+
+    local function TriggerRagdollBurst()
+        ragdollBurstEndTime = tick() + RAGDOLL_DURATION
+        if ragdollBurstActive then return end
+        ragdollBurstActive = true
+        ragdollBurstTask = task.spawn(function()
+            while ragdollBurstActive do
+                pcall(RagdollBurstStep)
+                if tick() >= ragdollBurstEndTime then ragdollBurstActive = false; break end
+                task.wait()
+            end
+            local char = LocalPlayer.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then hum.PlatformStand = false; hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
+            ragdollBurstTask = nil
+        end)
+    end
+
+    local function StopRagdollBurst()
+        ragdollBurstActive = false
+        if ragdollBurstTask then task.cancel(ragdollBurstTask); ragdollBurstTask = nil end
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.PlatformStand = false end
+    end
+
+    ApplyStompFrame = function()
+        if not stompActive then return end
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local rp = char:FindFirstChild("HumanoidRootPart")
+        if not hum or not rp then return end
+        local parts = GetTorsoParts(char)
+        for _, p in ipairs(parts) do
+            p.Anchored = true
+            p.AssemblyLinearVelocity = Vector3.zero
+            p.AssemblyAngularVelocity = Vector3.zero
+            pcall(function() p.Velocity = Vector3.zero; p.RotVelocity = Vector3.zero end)
+        end
+        if stompFixedCFrame then
+            if SELF_ANCHOR_STRENGTH >= 2 then
+                rp.CFrame = stompFixedCFrame
+            else
+                local t = math.clamp(SELF_ANCHOR_STRENGTH * 0.5, 0, 1)
+                rp.CFrame = rp.CFrame:Lerp(stompFixedCFrame, t)
+            end
+        end
+        rp.AssemblyLinearVelocity = Vector3.zero
+        rp.AssemblyAngularVelocity = Vector3.zero
+        pcall(function() rp.Velocity = Vector3.zero; rp.RotVelocity = Vector3.zero end)
+        local rootJoint = char:FindFirstChild("RootJoint")
+        if rootJoint and stompSavedJoints[rootJoint] then
+            local saved = stompSavedJoints[rootJoint]
+            pcall(function() rootJoint.C0 = saved.C0; rootJoint.C1 = saved.C1 end)
+        end
+        hum.PlatformStand = true
+    end
+
+    EndStomp = function()
+        if not stompActive then return end
+        stompActive = false
+        stompFixedCFrame = nil
+        if stompConnectionStep then stompConnectionStep:Disconnect(); stompConnectionStep = nil end
+        if stompConnectionBeat then stompConnectionBeat:Disconnect(); stompConnectionBeat = nil end
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.WalkSpeed = stompSaved.WalkSpeed or 16
+            hum.JumpPower = stompSaved.JumpPower or 50
+            hum.JumpHeight = stompSaved.JumpHeight or 7.2
+            hum.AutoRotate = stompSaved.AutoRotate ~= false
+            hum.PlatformStand = stompSaved.PlatformStand or false
+        end
+        if char then
+            local parts = GetTorsoParts(char)
+            for _, p in ipairs(parts) do
+                local saved = stompSavedParts[p]
+                p.Anchored = saved and saved.Anchored or false
+            end
+            local rj = char:FindFirstChild("RootJoint")
+            if rj and stompSavedJoints[rj] then
+                local s = stompSavedJoints[rj]
+                pcall(function() rj.C0 = s.C0; rj.C1 = s.C1 end)
+            end
+        end
+        stompSavedParts = {}
+        stompSavedJoints = {}
+        stompCooldownUntil = tick() + 0.15
+    end
+
+    StartStomp = function(character)
+        if not character then return end
+        if stompActive then return end
+        if tick() < stompCooldownUntil then return end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local root = character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or not root then return end
+        stompActive = true
+        stompEndTime = tick() + STOMP_DURATION
+        TriggerAntiBlobmanKillBurst()
+        TriggerRagdollBurst()
+        stompSaved = {
+            WalkSpeed = humanoid.WalkSpeed, JumpPower = humanoid.JumpPower,
+            JumpHeight = humanoid.JumpHeight, AutoRotate = humanoid.AutoRotate,
+            PlatformStand = humanoid.PlatformStand,
+        }
+        stompSavedParts = {}
+        for _, p in ipairs(GetTorsoParts(character)) do
+            stompSavedParts[p] = { Anchored = p.Anchored, CFrame = p.CFrame }
+            p.Anchored = true
+            p.AssemblyLinearVelocity = Vector3.zero
+            p.AssemblyAngularVelocity = Vector3.zero
+        end
+        stompSavedJoints = {}
+        local rootJoint = character:FindFirstChild("RootJoint")
+        if rootJoint then stompSavedJoints[rootJoint] = { C0 = rootJoint.C0, C1 = rootJoint.C1 } end
+        stompFixedCFrame = root.CFrame
+        humanoid.WalkSpeed = 0
+        humanoid.JumpPower = 0
+        humanoid.JumpHeight = 0
+        humanoid.AutoRotate = false
+        humanoid.PlatformStand = true
+        root.Anchored = true
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+        if stompConnectionStep then stompConnectionStep:Disconnect(); stompConnectionStep = nil end
+        if stompConnectionBeat then stompConnectionBeat:Disconnect(); stompConnectionBeat = nil end
+        stompConnectionStep = RunService.Stepped:Connect(function()
+            if not stompActive then return end
+            ApplyStompFrame()
+            if tick() >= stompEndTime then EndStomp() end
+        end)
+        stompConnectionBeat = RunService.Heartbeat:Connect(function()
+            if not stompActive then return end
+            ApplyStompFrame()
+        end)
+    end
+
+    local function FastCheck()
+        if not antiGrabActive then return end
+        local character = LocalPlayer.Character
+        if not character then return end
+        local grabbed, grabbedPart = IsGrabbed(character)
+        local ragdolled = IsRagdolled(character)
+        if grabbed or ragdolled then StartStomp(character) end
+        if grabbed then
+            pcall(function()
+                ReplicatedStorage.CharacterEvents.Struggle:FireServer(LocalPlayer)
+                local rootPart = character:FindFirstChild("HumanoidRootPart")
+                if rootPart then
+                    ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(rootPart, 0.00000000001)
+                end
+            end)
+            StopGrabAnimation(character)
+            if grabbedPart and grabbedPart:FindFirstChild("PartOwner") then
+                grabbedPart.PartOwner.Value = ""
+            end
+        end
+    end
+
+    local function AntiGrabLoop()
+        antiGrabRenderConn = RunService.RenderStepped:Connect(FastCheck)
+        local function onChar(char)
+            teardownCharacterWatch()
+            if antiGrabActive then setupCharacterWatch(char) end
+        end
+        antiGrabCharConn = LocalPlayer.CharacterAdded:Connect(onChar)
+        if LocalPlayer.Character then setupCharacterWatch(LocalPlayer.Character) end
+    end
+
+    local function Start()
+        if antiGrabActive then return end
+        antiGrabActive = true
+        AntiGrabLoop()
+    end
+
+    local function Stop()
+        antiGrabActive = false
+        if antiGrabRenderConn then antiGrabRenderConn:Disconnect(); antiGrabRenderConn = nil end
+        if antiGrabCharConn then antiGrabCharConn:Disconnect(); antiGrabCharConn = nil end
+        teardownCharacterWatch()
+        if stompActive then EndStomp() end
+        StopAntiBlobmanKillBurst()
+        StopRagdollBurst()
+    end
+
+    return { Start = Start, Stop = Stop, IsEnabled = function() return antiGrabActive end }
+end)()
+
+-- =====================================================
+-- NEW: Anti Kill (desync) - Position Desync
+-- =====================================================
+local DesyncKill = (function()
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local LocalPlayer = Players.LocalPlayer
+
+    local DesyncSupported =
+        type(sethiddenproperty) == "function" and
+        type(setfflag) == "function" and
+        type(getfflag) == "function"
+
+    local Enabled = false
+    local Running = true
+    local Busy = false
+    local Root = nil
+    local NextToggle = 0
+    local RateGuardAt = 0
+    local OriginalRate = nil
+    local Epoch = 0
+
+    local Module = {}
+
+    local function GetChar()
+        local char = LocalPlayer.Character
+        if not char or not char.Parent then return end
+        local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("realHrp")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if root and hum and hum.Health > 0 then return char, root, hum end
+    end
+
+    local function SetRate(rate)
+        for _, v in ipairs({ tostring(rate), rate }) do
+            pcall(setfflag, "S2PhysicsSenderRate", v)
+            local ok, res = pcall(getfflag, "S2PhysicsSenderRate")
+            if ok and tonumber(res) == rate then return true end
+        end
+        return false
+    end
+
+    local function ResetState()
+        Epoch += 1
+        if Root and Root.Parent then
+            pcall(sethiddenproperty, Root, "PhysicsRepRootPart", nil)
+        end
+        Root = nil
+        Busy = false
+        NextToggle = 0
+    end
+
+    local function ForceDisable()
+        if Enabled then Module.SetDesync(false) end
+    end
+
+    local function UpdateDesync()
+        if not Running or not Enabled then return end
+        local now = os.clock()
+        if RateGuardAt <= now then
+            RateGuardAt = now + 1
+            local ok, res = pcall(getfflag, "S2PhysicsSenderRate")
+            if (not ok or tonumber(res) ~= 1000) and not SetRate(1000) then return ForceDisable() end
+        end
+        local char, root, hum = GetChar()
+        if not (char and root and hum and hum.Health > 0) then
+            if Root then ResetState() end
+            return
+        end
+        if root ~= Root then
+            ResetState()
+            Root = root
+            NextToggle = now + 0.14
+        end
+        if Busy then return end
+        if now < NextToggle then
+            if not pcall(sethiddenproperty, Root, "PhysicsRepRootPart", Root) then return ForceDisable() end
+            return
+        end
+        Busy = true
+        local snapRoot = Root
+        local snapEp = Epoch
+        if not pcall(sethiddenproperty, snapRoot, "PhysicsRepRootPart", nil) then return ForceDisable() end
+        task.wait(0.1)
+        if snapEp ~= Epoch or not Running or not Enabled or snapRoot ~= Root then return end
+        if not snapRoot.Parent or char ~= LocalPlayer.Character or hum.Health <= 0 then return ResetState() end
+        if not pcall(sethiddenproperty, snapRoot, "PhysicsRepRootPart", snapRoot) then return ForceDisable() end
+        Busy = false
+        NextToggle = os.clock() + 0.14
+    end
+
+    Module.DesyncSupported = DesyncSupported
+    local HeartbeatConn = nil
+
+    function Module.SetDesync(state)
+        local want = state == true and Running and DesyncSupported
+        if Enabled == want then return end
+        if HeartbeatConn then HeartbeatConn:Disconnect(); HeartbeatConn = nil end
+        Enabled = want
+        if want then
+            local ok, res = pcall(getfflag, "S2PhysicsSenderRate")
+            if ok and tonumber(res) then OriginalRate = tonumber(res) end
+            if OriginalRate == nil then Enabled = false; return ForceDisable() end
+            RateGuardAt = os.clock() + 1
+            if not SetRate(1000) then Enabled = false; return ForceDisable() end
+            HeartbeatConn = RunService.Heartbeat:Connect(UpdateDesync)
+        else
+            ResetState()
+            if OriginalRate ~= nil then SetRate(OriginalRate) end
+        end
+    end
+
+    function Module.Toggle() Module.SetDesync(not Enabled) end
+    function Module.IsEnabled() return Enabled end
+    function Module.Stop() Running = false; Module.SetDesync(false) end
+
+    LocalPlayer.CharacterAdded:Connect(function()
+        ResetState()
+        if Enabled then RateGuardAt = os.clock() + 1 end
+    end)
+
+    return Module
+end)()
+
+-- =====================================================
+-- NEW: Anti Ragdoll-Kill (deep clean)
+-- =====================================================
+local ARagdollKill = (function()
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+
+    local cfg = {
+        Enabled = false,
+        WorkspaceConn = nil,
+        CharacterConn = nil,
+        BackgroundThread = nil,
+        Running = false,
+    }
+
+    local function isSelfOwned(obj)
+        local char = LocalPlayer.Character
+        if char and obj:IsDescendantOf(char) then return true end
+        local toyFolder = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+        if toyFolder and obj:IsDescendantOf(toyFolder) then return true end
+        return false
+    end
+
+    local function deepClean()
+        for _, descendant in ipairs(workspace:GetDescendants()) do
+            local name = descendant.Name
+            if name == "StickyPart" or name == "ToolPencil" then
+                if not isSelfOwned(descendant) then
+                    pcall(function() descendant:Destroy() end)
+                end
+            end
+        end
+        local char = LocalPlayer.Character
+        if char then
+            for _, obj in ipairs(char:GetDescendants()) do
+                if obj:IsA("Weld") or obj:IsA("WeldConstraint") or obj:IsA("Motor6D") then
+                    local p0, p1 = obj.Part0, obj.Part1
+                    local isP0Self = p0 and p0:IsDescendantOf(char)
+                    local isP1Self = p1 and p1:IsDescendantOf(char)
+                    if (isP0Self and not isP1Self) or (not isP0Self and isP1Self) then
+                        if obj.Name ~= "Neck" and obj.Name ~= "RootJoint" then
+                            pcall(function() obj:Destroy() end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local function Start()
+        if cfg.Running then return end
+        cfg.Running = true
+        cfg.Enabled = true
+        pcall(deepClean)
+        cfg.WorkspaceConn = workspace.DescendantAdded:Connect(function(descendant)
+            if not cfg.Enabled then return end
+            local name = descendant.Name
+            if name == "StickyPart" or name == "ToolPencil" then
+                if not isSelfOwned(descendant) then
+                    pcall(function() descendant:Destroy() end)
+                end
+            end
+        end)
+        cfg.CharacterConn = LocalPlayer.CharacterAdded:Connect(function()
+            if not cfg.Enabled then return end
+            task.wait(0.5)
+            pcall(deepClean)
+        end)
+        cfg.BackgroundThread = task.spawn(function()
+            while cfg.Running do
+                if cfg.Enabled then pcall(deepClean) end
+                task.wait(0.2)
+            end
+        end)
+    end
+
+    local function Stop()
+        cfg.Enabled = false
+        cfg.Running = false
+        if cfg.WorkspaceConn then cfg.WorkspaceConn:Disconnect(); cfg.WorkspaceConn = nil end
+        if cfg.CharacterConn then cfg.CharacterConn:Disconnect(); cfg.CharacterConn = nil end
+        if cfg.BackgroundThread then task.cancel(cfg.BackgroundThread); cfg.BackgroundThread = nil end
+    end
+
+    return { Start = Start, Stop = Stop, IsEnabled = function() return cfg.Enabled end }
+end)()
+
+-- =====================================================
+-- Defense Tab
+-- =====================================================
+
+do
+    local Antis = Tabs.Defense:AddLeftGroupbox("Antis", "brick-wall-shield")
+
+    -- 1. Loop TP
+    Antis:AddToggle("Nile_LoopTP", {
+        Text = "Loop TP",
+        Default = false,
+        Tooltip = "Teleports you infinitely so you're unable to be grabbed",
+        Callback = function(v)
+            AntiState.LoopTP = v
+            if v then StartLoopTP() end
+        end,
+    })
+
+    -- 2. Auto Reset
+    Antis:AddToggle("Nile_AutoReset", {
+        Text = "Auto Reset",
+        Default = true,
+        Tooltip = "Checks for kick frame and resets when needed",
+        Callback = function(v) AntiState.AutoReset = v end,
+    })
+
+    -- 3. [Break PCLD] Anti Kick  (Default = true)
+    Antis:AddToggle("Nile_AntiKick2", {
+        Text = "[Break PCLD] Anti Kick",
+        Default = true,
+        Tooltip = "Unable to get kicked at all",
+        Callback = function(v)
+            AntiState.AntiKick2 = v
+            if v then StartAntiKick2(v) end
+        end,
+    })
+
+    -- 4. Anti Grab
+    Antis:AddToggle("Nile_AntiGrab", {
+        Text = "Anti Grab",
+        Default = false,
+        Tooltip = "The most default anti-grab",
+        Callback = function(v)
+            AntiState.AntiGrab = v
+            if v then StartAntiGrab() end
+        end,
+    })
+
+    -- 5. Anti Explode
+    Antis:AddToggle("Nile_AntiExplosion", {
+        Text = "Anti Explosion",
+        Default = false,
+        Tooltip = "Makes you not able to be exploded",
+        Callback = function(v) AntiState.AntiExplode = v end,
+    })
+
+    -- 6. Anti Burn
+    Antis:AddToggle("Nile_AntiBurn", {
+        Text = "Anti Burn",
+        Default = false,
+        Tooltip = "Makes you not able to be burnt",
+        Callback = function(v)
+            AntiState.AntiBurn = v
+            if v then StartAntiBurn() end
+        end,
+    })
+
+    -- 7. Anti Void
+    Antis:AddToggle("Nile_AntiVoid", {
+        Text = "Anti Void",
+        Default = false,
+        Tooltip = "Teleports you up if you go far down into the void",
+        Callback = function(v)
+            AntiState.AntiVoid = v
+            StartAntiVoid()
+        end,
+    })
+
+    -- 8. Anti Blobman
+    Antis:AddToggle("Nile_AntiBlobman", {
+        Text = "Anti Blobman",
+        Default = false,
+        Tooltip = "People can't grab you using Blobman",
+        Callback = function(v)
+            AntiState.AntiBlob = v
+            if v then StartAntiBlob() end
+        end,
+    })
+
+    -- 9. Anti Kill (anchor stomp + blobkill burst)
+    Antis:AddToggle("Nile_AntiKill", {
+        Text = "Anti Kill",
+        Default = false,
+        Tooltip = "Anchor stomp + ragdoll burst based anti-grab / blobkill defense",
+        Callback = function(v)
+            if v then AKill.Start() else AKill.Stop() end
+        end,
+    })
+
+    -- 10. Anti Kill (desync)
+    Antis:AddToggle("Nile_AntiKillDesync", {
+        Text = "Anti Kill (desync)",
+        Default = false,
+        Tooltip = "Position desync - makes you appear invisible from other players",
+        Callback = function(v)
+            if DesyncKill.DesyncSupported then
+                DesyncKill.SetDesync(v)
+            else
+                notifyWithSound("LEVIUS", "Desync not supported by executor", 3)
+            end
+        end,
+    })
+
+    -- 11. Anti Ragdoll-Kill
+    Antis:AddToggle("Nile_AntiRagdollKill", {
+        Text = "Anti Ragdoll-Kill",
+        Default = false,
+        Tooltip = "Removes external StickyPart / ToolPencil and illegal welds",
+        Callback = function(v)
+            if v then ARagdollKill.Start() else ARagdollKill.Stop() end
+        end,
+    })
+
+    -- 12. Anti Kick
+    Antis:AddToggle("Nile_AntiKick", {
+        Text = "Anti Kick",
+        Default = false,
+        Tooltip = "Default shuriken anti-kick",
+        Callback = function(v)
+            AntiState.AntiKick = v
+            if v then StartAntiKick() end
+        end,
+    })
+
+    -- 13. Anti Network Ownership（旧 Anti Input）
+    Antis:AddToggle("Nile_AntiInputLag", {
+        Text = "Anti Network Ownership",
+        Default = false,
+        Tooltip = "Anti Blob-kill, etc.",
+        Callback = function(v)
+            AntiState.AntiNetwork = v
+            if v then StartAntiNetwork() end
+        end,
+    }):AddKeyPicker("AntiNetK", {
+        Text = "Anti Network Ownership",
+        Default = nil,
+        Mode = "Toggle",
+        NoUI = false,
+        SyncToggleState = true,
+    })
+
+    -- 14. Anti Poison
+    Antis:AddToggle("Nile_AntiPoison", {
+        Text = "Anti Poison",
+        Default = false,
+        Tooltip = "Poison parts won't kill you",
+        Callback = function(v)
+            AntiState.AntiPoison = v
+            StartAntiPoison(v)
+        end,
+    })
+
+    -- 15. Anti Sticky
+    Antis:AddToggle("Nile_AntiSticky", {
+        Text = "Anti Sticky",
+        Default = false,
+        Tooltip = "Protects your character from sticky toys",
+        Callback = function(v)
+            AntiState.AntiSticky = v
+            if v then StartAntiSticky() end
+        end,
+    })
+
+    -- 16. Anti Snowball
+    Antis:AddToggle("Nile_AntiSnowball", {
+        Text = "Anti Snowball",
+        Default = false,
+        Tooltip = "Prevents you from getting snowballed",
+        Callback = function(v)
+            AntiState.AntiSnowball = v
+            if v then StartAntiSnowball() end
+        end,
+    })
+
+    -- 17. Anti Banana
+    Antis:AddToggle("Nile_AntiBanana", {
+        Text = "Anti Banana",
+        Default = false,
+        Tooltip = "Bananas won't touch you",
+        Callback = function(v)
+            AntiState.AntiBanana = v
+            if v then StartAntiBanana() end
+        end,
+    })
+
+    -- 18. Anti Paint
+    Antis:AddToggle("Nile_AntiPaint", {
+        Text = "Anti Paint",
+        Default = false,
+        Tooltip = "You won't get painted",
+        Callback = function(v)
+            AntiState.AntiPaint = v
+            if v then StartAntiPaint() end
+        end,
+    })
+
+    -- 19. Anti Invis
+    Antis:AddToggle("Nile_AntiInvis", {
+        Text = "Anti Invis",
+        Default = false,
+        Tooltip = "Makes any invisible players visible",
+        Callback = function(v)
+            AntiState.AntiInvis = v
+            if v then StartAntiInvis() end
+        end,
+    })
+
+    -- 20. [GUCCI] Anti Grab
+    Antis:AddToggle("Nile_GucciAntiGrab", {
+        Text = "[GUCCI] Anti Grab",
+        Default = false,
+        Tooltip = "Can't be touched.",
+        Callback = function(v)
+            AntiState.Gucci = v
+            if v then StartGucci() end
+        end,
+    }):AddKeyPicker("GucciK", {
+        Text = "[GUCCI] Anti Grab",
+        Default = nil,
+        Mode = "Toggle",
+        NoUI = false,
+        SyncToggleState = true,
+    })
+
+    -- 21. Anti Lag  (Default = true)
+    Antis:AddToggle("Nile_AntiLag", {
+        Text = "Anti Lag",
+        Default = true,
+        Tooltip = "Anti Line-Lag & Sticky-Lag",
+        Callback = function(v)
+            AntiState.AntiLag = v
+            StartAntiLag()
+        end,
+    }):AddKeyPicker("AntiLagK", {
+        Text = "Anti Lag",
+        Default = nil,
+        Mode = "Toggle",
+        NoUI = false,
+        SyncToggleState = true,
+    })
+
+    -- 22. Auto Anti Lag
+    Antis:AddToggle("Nile_AutoAntiLag", {
+        Text = "Auto Anti Lag",
+        Default = true,
+        Tooltip = "Enables anti-lag for you if too low fps",
+        Callback = function(v) AntiState.AutoAntiLag = v end,
+    })
+end
+
+do
+    local CounterGroup = Tabs.Defense:AddLeftGroupbox("Counter-attack", "airplay")
+
+    CounterGroup:AddDropdown("Nile_CADropdown", {
+        Values = { "Grab", "Kill", "Void", "Delete Limbs", "Fling", "Teleport to Spawn", "Anchor" },
+        Default = "Kill",
+        Multi = false,
+        Text = "Consequences",
+        Tooltip = "What will you do when someone touches you and you have Counter-attack on",
+        Callback = function(v) AntiState.CounterMethod = v end,
+    })
+
+    CounterGroup:AddToggle("Nile_CAToggle", {
+        Text = "Counter Attack",
+        Default = false,
+        Tooltip = "People who touch you will have the selected consequences",
+        Callback = function(v)
+            AntiState.CounterAttack = v
+            if v then StartCounterAttack() end
+        end,
+    })
+
+    local Depbox = CounterGroup:AddDependencyBox()
+    Depbox:SetupDependencies({ { Options.Nile_CADropdown, "Delete Limbs" } })
+    Depbox:AddDivider("Delete Limb Settings")
+
+    Depbox:AddDropdown("Nile_DeleteLimbsCounterBoxDropdown", {
+        Values = { "Legs", "Arms", "All" },
+        Default = "All",
+        Multi = false,
+        Searchable = true,
+        Text = "Limbs to delete",
+        Tooltip = "What limbs will you delete",
+        Callback = function(v) AntiState.TargetedLimbCA = v end,
+    })
+end
+
+do
+    local MiscGroup = Tabs.Defense:AddRightGroupbox("Miscellaneous", "hexagon")
+
+    MiscGroup:AddToggle("DisableVoidToggle", {
+        Text = "Disable Void",
+        Default = true,
+        Callback = function(v)
+            AntiState.DisableVoid = v
+            if v then
+                Workspace.FallenPartsDestroyHeight = 0/0
+            else
+                if not AntiState.AntiVoid then
+                    Workspace.FallenPartsDestroyHeight = -100
+                end
+            end
+        end,
+    })
+
+    MiscGroup:AddToggle("WaterWalkToggle", {
+        Text = "Water Walk",
+        Default = false,
+        Callback = function(v)
+            AntiState.WaterWalk = v
+            StartWaterWalk(v)
+        end,
+    })
+
+    MiscGroup:AddToggle("NoclipBarrierToggle", {
+        Text = "Noclip Barrier",
+        Default = false,
+        Callback = function(v)
+            AntiState.NoclipBarrier = v
+            StartNoclipBarrier(v)
+        end,
+    })
+end
+
+do
+    local ConfigGroup = Tabs.Defense:AddRightGroupbox("Config", "settings")
+
+    ConfigGroup:AddSlider("AntiLagSens", {
+        Text = "Auto Anti-Lag Sensitivity",
+        Default = 3,
+        Min = 1,
+        Max = 20,
+        Suffix = " FPS",
+        Callback = function(v) AntiState.AntiLagSens = v end,
+    })
+
+    ConfigGroup:AddDivider("Auto Reset")
+
+    ConfigGroup:AddToggle("AutoLeave", {
+        Text = "Auto Leave",
+        Default = true,
+        Tooltip = "Leaves after four detected kick flags instead of continuing to reset",
+        Callback = function(v) AntiState.AutoLeave = v end,
+    })
+
+    ConfigGroup:AddDivider("Anti-Grabs")
+
+    ConfigGroup:AddDropdown("AGTDropdown", {
+        Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
+        Default = "Normal",
+        Multi = false,
+        Text = "Anti-Grab Type",
+        Tooltip = "Type of default Anti-Grab",
+        Callback = function(v) AntiState.AntiGrabMode = v end,
+    })
+
+    ConfigGroup:AddDropdown("GTDropdown", {
+        Values = { "Blobman", "Tractor [Invisible]", "Train [Invisible]", "Sleigh [Invisible]" },
+        Default = "Blobman",
+        Multi = false,
+        Text = "GUCCI Type",
+        Tooltip = "What vehicle will you sit on during Gucci Anti Grab",
+        Callback = function(v)
+            if v == "Blobman" then
+                AntiState.GucciMethod = "CreatureBlobman"
+            elseif v == "Tractor [Invisible]" then
+                AntiState.GucciMethod = "TractorGreen"
+            elseif v == "Train [Invisible]" then
+                AntiState.GucciMethod = "Train"
+            elseif v == "Sleigh [Invisible]" then
+                AntiState.GucciMethod = "SantaSleigh"
+            end
+        end,
+    })
+
+    ConfigGroup:AddDivider("Anti Net-Owner")
+
+    ConfigGroup:AddDropdown("AITDropdown", {
+        Values = {
+            "FoodHamburger", "InstrumentDrumBongos", "InstrumentBrassTrumpet",
+            "InstrumentBrassBugle", "InstrumentVoiceMicrophone", "InstrumentWoodwindOcarina",
+            "InstrumentGuitarUkulele", "InstrumentGuitarLyre", "InstrumentGuitarBanjo",
+            "InstrumentGuitarAcoustic", "CupMugBrown", "CupMugWhite",
+            "FoodBanana", "FoodBread", "FoodBroccoli", "FoodCakePink",
+            "FoodCoconut", "FoodDippyEgg", "FoodDonut", "FoodFrenchFries",
+            "FoodHotdog", "FoodMayonnaise", "FoodMeatStick", "FoodMushroomPoison",
+            "FoodPizzaCheese", "FoodPizzaPepperoni", "FoodSodaCan",
+            "PoopPile", "PoopPileSparkle",
+        },
+        Default = "FoodHamburger",
+        Multi = false,
+        Text = "Type",
+        Tooltip = "What interactable item will you use when doing anti-Net Owner",
+        Callback = function(v) AntiState.AntiNetItem = v end,
+    })
+
+    ConfigGroup:AddSlider("AntiInpLagDel", {
+        Text = "Grab & Drop Delay",
+        Default = 0.05,
+        Min = 0,
+        Max = 0.3,
+        Suffix = " sec",
+        Rounding = 2,
+        Callback = function(v) AntiState.AntiNetDelay = v end,
+    })
+
+    ConfigGroup:AddLabel("Below 0.05 can cause high ping")
+
+    ConfigGroup:AddSlider("ItemTransAK", {
+        Text = "Item Transparency",
+        Default = 1,
+        Min = 0,
+        Max = 1,
+        Rounding = 2,
+        Callback = function(v) AntiState.AntiNetTransparency = v end,
+    })
+
+    ConfigGroup:AddDivider("Anti-Kick")
+
+    local AntiKickHL = ConfigGroup:AddToggle("AntiKickHL", {
+        Text = "Highlight",
+        Default = false,
+        Tooltip = "Highlights the shuriken",
+        Callback = function(v) AntiState.AntiKickHighlight = v end,
+    })
+
+    AntiKickHL:AddColorPicker("AKFill", {
+        Default = Color3.fromRGB(255, 0, 0),
+        Title = "Fill Color",
+        Callback = function(v) AntiState.AntiKickFillColor = v end,
+    })
+
+    AntiKickHL:AddColorPicker("AKOutline", {
+        Default = Color3.fromRGB(255, 255, 255),
+        Title = "Outline Color",
+        Callback = function(v) AntiState.AntiKickOutlineColor = v end,
+    })
+
+    ConfigGroup:AddSlider("FillTransAK", {
+        Text = "Fill Transparency",
+        Default = 0.5,
+        Min = 0,
+        Max = 1,
+        Rounding = 2,
+        Callback = function(v) AntiState.AntiKickFillTransparency = v end,
+    })
+
+    ConfigGroup:AddSlider("OutlTransAK", {
+        Text = "Outline Transparency",
+        Default = 0,
+        Min = 0,
+        Max = 1,
+        Rounding = 2,
+        Callback = function(v) AntiState.AntiKickOutlineTransparency = v end,
+    })
+
+    ConfigGroup:AddSlider("ShurTransAK", {
+        Text = "Shuriken Transparency",
+        Default = 0.9,
+        Min = 0,
+        Max = 1,
+        Rounding = 2,
+        Callback = function(v) AntiState.AntiKickTransparency = v end,
+    })
+end
+
+-- =====================================================
+-- Server Tab (Map Objects)
+-- =====================================================
+local function getToysFolder()
+    return workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+end
+
+local function SpawnShuriken(name)
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local CanSpawnToy = LocalPlayer:FindFirstChild("CanSpawnToy")
+    local InPlot = LocalPlayer:FindFirstChild("InPlot")
+
+    while true do
+        task.wait()
+        if CanSpawnToy and CanSpawnToy.Value and InPlot and not InPlot.Value then break end
+    end
+
+    SpawnToy("NinjaShuriken", hrp.CFrame * CFrame.new(0, 15, 20))
+
+    local toysFolder = getToysFolder()
+    if not toysFolder then return end
+
+    local shuriken = toysFolder:WaitForChild("NinjaShuriken", 1)
+    if not shuriken then return end
+
+    local soundPart = shuriken:WaitForChild("SoundPart", 1)
+    if not soundPart then DestroyT(shuriken); return end
+
+    local timeout = tick()
+    while true do
+        RunService.RenderStepped:Wait()
+        SetNetworkOwner:FireServer(soundPart, soundPart.CFrame)
+        local ok = (not soundPart) or (not hrp) or ((hrp.Position - soundPart.Position).Magnitude > 20)
+        if not ok then
+            ok = soundPart:FindFirstChild("PartOwner")
+                 and soundPart.PartOwner.Value == LocalPlayer.Name
+        end
+        if ok or tick() - timeout > 1 then break end
+    end
+
+    if soundPart:FindFirstChild("PartOwner")
+       and soundPart.PartOwner.Value == LocalPlayer.Name then
+        if not soundPart:FindFirstChild("BodyPosition") then
+            local bp    = Instance.new("BodyPosition", soundPart)
+            bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bp.D        = 100
+            bp.Position = Vector3.new(math.random(-100000, 100000), 100000, math.random(-100000, 100000))
+        end
+        shuriken.Name = name
+        return shuriken
+    end
+
+    DestroyT(shuriken)
+end
+
+local MO = Tabs.Server:AddLeftGroupbox("Map Objects", "file-box")
+
+local SelectedMapParts           = {}
+local ShurikenBreakers           = {}
+local WatchForGrabParts          = nil
+local BreakMapPartsMode          = "Noclip"
+local SelectedBreakMapPartsColor = Color3.fromRGB(237, 198, 255)
+local BreakObjectShurikens       = {}
+local TsunamiShurikensNow        = {}
+
+local TsunamiButton
+local BreakObjectButton
+
+local MapPath       = workspace:WaitForChild("Map")
+local AlwaysTweened = MapPath:WaitForChild("AlwaysHereTweenedObjects")
+local SelectedMapObject = AlwaysTweened:WaitForChild("CaveCart"):WaitForChild("Object")
+
+local SelectedMapPartsLabel = MO:AddLabel("Selected Parts: 0")
+
+MO:AddDropdown("BreakMapPartsModeDropdown", {
+    Text    = "Break Mode",
+    Values  = { "Noclip", "Kick" },
+    Default = "Noclip",
+    Multi   = false,
+    Callback = function(value) BreakMapPartsMode = value end,
+})
+
+MO:AddLabel("Selected Parts Color"):AddColorPicker("BreakMapPartsColor", {
+    Default      = Color3.fromRGB(237, 198, 255),
+    Transparency = 0,
+    Callback     = function(value) SelectedBreakMapPartsColor = value end,
+})
+
+MO:AddButton({
+    Text = "Break Part",
+    Func = function()
+        Library:Notify({
+            Title = "LEVIUS", Description = "Grab Part", Time = 1.5, BigIcon = "info",
+        })
+
+        if WatchForGrabParts then WatchForGrabParts:Disconnect() end
+
+        WatchForGrabParts = workspace.ChildAdded:Connect(function(child)
+            if child.Name ~= "GrabParts" then return end
+            local part1 = child.GrabPart.WeldConstraint.Part1
+            if not (part1 and part1:IsA("Part") and part1.Anchored
+                    and not part1:FindFirstChild("SelectedToBreak")) then
+                return
+            end
+
+            local sb               = Instance.new("SelectionBox", part1)
+            sb.Adornee             = part1
+            sb.LineThickness       = 0
+            sb.SurfaceColor3       = SelectedBreakMapPartsColor
+            sb.SurfaceTransparency = 0.75
+            sb.Name                = "SelectedToBreak"
+
+            table.insert(SelectedMapParts, part1)
+            SelectedMapPartsLabel:SetText("Selected Parts: " .. #SelectedMapParts)
+
+            if WatchForGrabParts then
+                WatchForGrabParts:Disconnect()
+                WatchForGrabParts = nil
+            end
+
+            local shuriken = SpawnShuriken("BreakMapPartsShuriken")
+            if not shuriken then return end
+
+            if BreakMapPartsMode == "Noclip" then
+                StickyPartEvent:FireServer(
+                    shuriken.StickyPart, part1,
+                    CFrame.new(2.3e12, 2.3e12, 2.3e12)
+                )
+            else
+                StickyPartEvent:FireServer(
+                    shuriken.StickyPart, part1,
+                    CFrame.new(0, -2.3e9, 0)
+                )
+            end
+
+            table.insert(ShurikenBreakers, shuriken)
+            shuriken.Parent = nil
+        end)
+    end,
+}):AddButton({
+    Text = "Fix All",
+    Func = function()
+        for _, part in SelectedMapParts do
+            if part:FindFirstChild("SelectedToBreak") then
+                part.SelectedToBreak:Destroy()
+            end
+        end
+        for _, sh in ShurikenBreakers do DestroyT(sh) end
+        table.clear(SelectedMapParts)
+        SelectedMapPartsLabel:SetText("Selected Parts: 0")
+    end,
+})
+
+MO:AddDivider()
+
+TsunamiButton = MO:AddButton({
+    Text = "Flood",
+    Func = function()
+        if BreakObjectButton then BreakObjectButton:SetDisabled(true) end
+        TsunamiButton:SetDisabled(true)
+        Library:Notify({
+            Title = "LEVIUS", Description = "Wait For Shurikens Spawn",
+            Time = 3, BigIcon = "info",
+        })
+
+        while #TsunamiShurikensNow < 10 and RunService.RenderStepped:Wait() do
+            table.clear(TsunamiShurikensNow)
+            local toysFolder = getToysFolder()
+            if toysFolder then
+                for _, v in toysFolder:GetChildren() do
+                    if v.Name == "TsunamiShurikens" then
+                        table.insert(TsunamiShurikensNow, v)
+                    end
+                end
+            end
+            if #TsunamiShurikensNow < 10 then
+                SpawnShuriken("TsunamiShurikens")
+            end
+        end
+
+        local oceanObject = AlwaysTweened:WaitForChild("Ocean"):WaitForChild("Object")
+        local objectModel = oceanObject:FindFirstChild("ObjectModel")
+        if objectModel then
+            local target
+            for _, p in objectModel:GetChildren() do
+                if p.Size == Vector3.new(1680, 80, 1712) then
+                    target = p; break
+                end
+            end
+
+            local toysFolder = getToysFolder()
+            if toysFolder and target then
+                for _, v in toysFolder:GetChildren() do
+                    if v.Name == "TsunamiShurikens" then
+                        local sp = v:FindFirstChild("StickyPart")
+                        if sp then
+                            sp.Parent = nil
+                            StickyPartEvent:FireServer(
+                                sp, target,
+                                CFrame.new(-2.3e9, 2.3e9, -2.3e9)
+                            )
+                        end
+                    end
+                end
+            end
+        end
+
+        table.clear(TsunamiShurikensNow)
+        task.wait(3)
+        TsunamiButton:SetDisabled(false)
+        if BreakObjectButton then BreakObjectButton:SetDisabled(false) end
+    end,
+})
+
+MO:AddDivider()
+
+MO:AddDropdown("BreakMapObjectDropdown", {
+    Text    = "Select Object",
+    Values  = { "CaveCart", "InnerUFO", "OuterUFO", "LrgDebris", "LrgDebris2", "SmlDebris", "SmlDebris2" },
+    Default = "CaveCart",
+    Multi   = false,
+    Callback = function(value)
+        local obj = AlwaysTweened:FindFirstChild(value)
+        if obj and obj:FindFirstChild("Object") then
+            SelectedMapObject = obj.Object
+        end
+    end,
+})
+
+BreakObjectButton = MO:AddButton({
+    Text = "Break Object",
+    Func = function()
+        if TsunamiButton then TsunamiButton:SetDisabled(true) end
+        BreakObjectButton:SetDisabled(true)
+        Library:Notify({
+            Title = "LEVIUS", Description = "Wait For Shurikens Spawn",
+            Time = 3, BigIcon = "info",
+        })
+
+        if not char then
+            BreakObjectButton:SetDisabled(false)
+            if TsunamiButton then TsunamiButton:SetDisabled(false) end
+            return
+        end
+
+        if SelectedMapObject and SelectedMapObject:FindFirstChild("ObjectModel") then
+            if SelectedMapObject:FindFirstChild("FollowThisPart") then
+                SelectedMapObject.FollowThisPart:Destroy()
+            end
+
+            local objectModel = SelectedMapObject:FindFirstChild("ObjectModel")
+            local _, hrp, hum = GetHRH(char)
+
+            if hrp and hum then
+                local target
+                for _, p in objectModel:GetChildren() do
+                    if (p:IsA("Part") or p:IsA("MeshPart")) and p.CanQuery then
+                        target = p; break
+                    end
+                end
+
+                if target then
+                    local savedCF = hrp.CFrame
+                    local timeout = tick()
+                    local own
+
+                    while true do
+                        task.wait()
+                        Teleport(hrp, target.CFrame, CFrame.new(0, 0, 0))
+                        own = Ownerboat(target)
+                        if not hum or hum.Health <= 0 or not hrp or not target
+                            or (hrp.Position - target.Position).Magnitude > 20
+                            or tick() - timeout > 3 or own then
+                            break
+                        end
+                    end
+
+                    if own then
+                        Teleport(hrp, savedCF, CFrame.new(0, 0, 0))
+
+                        while #BreakObjectShurikens < 10 and task.wait() do
+                            table.clear(BreakObjectShurikens)
+                            local toysFolder = getToysFolder()
+                            if toysFolder then
+                                for _, v in toysFolder:GetChildren() do
+                                    if v.Name == "BreakObjectShurikens" then
+                                        table.insert(BreakObjectShurikens, v)
+                                    end
+                                end
+                            end
+                            if #BreakObjectShurikens < 10 then
+                                SpawnShuriken("BreakObjectShurikens")
+                            end
+                        end
+
+                        local toysFolder = getToysFolder()
+                        if toysFolder then
+                            for _, v in toysFolder:GetChildren() do
+                                if v.Name == "BreakObjectShurikens" then
+                                    local sp = v:FindFirstChild("StickyPart")
+                                    if sp then
+                                        StickyPartEvent:FireServer(sp, target, CFrame.new(0, 0, 0))
+                                    end
+                                end
+                            end
+                        end
+                    else
+                        Teleport(hrp, savedCF, CFrame.new(0, 0, 0))
+                    end
+                end
+            end
+        end
+
+        task.wait(3)
+        table.clear(BreakObjectShurikens)
+        BreakObjectButton:SetDisabled(false)
+        if TsunamiButton then TsunamiButton:SetDisabled(false) end
+    end,
+})
+
+MO:AddLabel(
+    "If objects don't fall, try kick all, and massless grab should also be enabled!",
+    true
+)
+
+-- =====================================================
+-- VISUAL Tab
+-- =====================================================
+do
+    local espConfig = {
+        Player = {
+            Objects = {},
+            HighlightEnabled = true,
+            FillColor = Color3.fromRGB(255, 0, 0),
+            OutlineColor = Color3.fromRGB(255, 255, 255),
+            FillTransparency = 0,
+            OutlineTransparency = 0,
+            NameEnabled = true,
+            NameFont = "Arial|Bold",
+            NameSize = 11,
+            NameTransparency = 0,
+            NameOutlineTransparency = 0,
+            NameColor = Color3.fromRGB(255, 255, 255),
+            NameOutlineColor = Color3.fromRGB(0, 0, 0),
+            NameShowIcon = true,
+            NameIconSize = 32,
+            NameYOffset = 2.5,
+        },
+        Server = {
+            Objects = {},
+            FillColor = Color3.fromRGB(170, 0, 255),
+            OutlineColor = Color3.fromRGB(0, 0, 0),
+            OutlineThickness = 0.04,
+            FillTransparency = 0.5,
+            OutlineTransparency = 0,
+            NameEnabled = true,
+            NameDistance = 25,
+            NameYOffset = 0,
+            NameSize = 12,
+            NameFont = "Arial",
+            NameColor = Color3.fromRGB(255, 255, 255),
+            NameOutlineColor = Color3.fromRGB(0, 0, 0),
+            NameTransparency = 0,
+            NameOutlineTransparency = 0,
+        },
+        Sticky = {
+            Objects = {},
+            FillColor = Color3.fromRGB(255, 0, 0),
+            OutlineColor = Color3.fromRGB(0, 0, 0),
+            FillTransparency = 0,
+            OutlineTransparency = 0,
+            OutlineThickness = 2,
+        },
+        Blackhole = {
+            Objects = {},
+            FillColor = Color3.fromRGB(0, 255, 255),
+            OutlineColor = Color3.fromRGB(255, 255, 255),
+            FillTransparency = 0,
+            OutlineTransparency = 0,
+            NameEnabled = true,
+            NameFont = "Arial",
+            NameYOffset = 5,
+            NameSize = 13,
+            NameColor = Color3.fromRGB(0, 0, 0),
+            NameOutlineColor = Color3.fromRGB(255, 255, 255),
+            NameTransparency = 0,
+            NameOutlineTransparency = 0,
+        }
+    }
+
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "ResonanceVisuals"
+    screenGui.ResetOnSpawn = false
+    pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
+    if not screenGui.Parent then screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+    
+    local highlight = Instance.new("Highlight")
+    highlight.Enabled = false
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    highlight.FillTransparency = 0
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    
+    local selectionBox = Instance.new("SelectionBox")
+    selectionBox.LineThickness = 0.04
+    selectionBox.Transparency = 0
+    selectionBox.SurfaceTransparency = 0.5
+    selectionBox.Color3 = Color3.new(0, 0, 0)
+    selectionBox.Visible = false
+
+    local objects = {
+        Player = {},
+        Server = {},
+        Sticky = {},
+        Blackhole = {}
+    }
+
+    local function fn23(arg)
+        if typeof(arg) == "Instance" then
+            arg:Destroy()
+        end
+    end
+
+    local function fn21(arg, arg2, arg3)
+        if arg[arg2] ~= arg3 then return end
+        arg[arg2] = nil
+        if arg3.Connections then
+            for _, connection in ipairs(arg3.Connections) do
+                connection:Disconnect()
+            end
+        end
+        if arg3.Instances then
+            for _, instance in ipairs(arg3.Instances) do
+                fn23(instance)
+            end
+        end
+    end
+
+    local function GetFont(arg)
+        local str6 = (arg or "Arial"):gsub("|?Bold$", "")
+        local flag12 = arg and arg:match("Bold$") ~= nil
+        local ok, result = pcall(function() return Enum.Font[str6] end)
+        if not (ok and result) then result = Enum.Font.Arial end
+        local font = Font.new(Font.fromEnum(result).Family, flag12 and Enum.FontWeight.Bold or Enum.FontWeight.Regular)
+        return font
+    end
+
+    local function FormatPlayer(arg, arg2, arg3)
+        local v24 = type(arg) == "string" and Players:FindFirstChild(arg) or arg
+        if v24 == nil then return "???" end
+        if v24 == LocalPlayer and arg3 then return "You" end
+        local str6 = "%*%* (@%*)"
+        local str7 = arg2 and "\n" or ""
+        return str6.format(str6, v24.DisplayName, str7, v24.Name)
+    end
+
+    local function UpdatePlayerESP(char, data)
+        if not (char.Parent and data.Player.Parent and data.Head.Parent and data.Highlight.Parent and data.Billboard.Parent) then
+            return fn21(objects.Player, char, data)
+        end
+        local player = espConfig.Player
+        data.Highlight.FillColor = player.FillColor
+        data.Highlight.OutlineColor = player.OutlineColor
+        data.Highlight.FillTransparency = player.FillTransparency
+        data.Highlight.OutlineTransparency = player.OutlineTransparency
+        data.Highlight.Enabled = player.HighlightEnabled
+        data.Billboard.StudsOffset = Vector3.new(0, player.NameYOffset, 0)
+        data.Billboard.Enabled = player.NameEnabled
+        data.Label.TextSize = player.NameSize
+        data.Label.TextColor3 = player.NameColor
+        data.Label.TextTransparency = player.NameTransparency
+        data.Label.TextStrokeColor3 = player.NameOutlineColor
+        data.Label.TextStrokeTransparency = player.NameOutlineTransparency
+        data.Label.FontFace = GetFont(player.NameFont)
+        data.Icon.Size = UDim2.fromOffset(player.NameIconSize, player.NameIconSize)
+        data.Icon.Visible = player.NameShowIcon and data.Thumbnail ~= nil
+    end
+
+    local function CreatePlayerESP(plr)
+        if plr == LocalPlayer or objects.Player[plr.Character] then return end
+        local char = plr.Character
+        if not char then return end
+        local head = char:WaitForChild("Head", 5)
+        if not head then return end
+        
+        local clone = highlight:Clone()
+        clone.Adornee = char
+        clone.Parent = char
+        
+        local billboardGui = Instance.new("BillboardGui")
+        billboardGui.Enabled = false
+        billboardGui.Adornee = head
+        billboardGui.Size = UDim2.fromOffset(200, 150)
+        billboardGui.SizeOffset = Vector2.new(0, 0.5)
+        billboardGui.AlwaysOnTop = true
+        billboardGui.Parent = screenGui
+        
+        local uiListLayout = Instance.new("UIListLayout")
+        uiListLayout.FillDirection = Enum.FillDirection.Vertical
+        uiListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+        uiListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+        uiListLayout.Parent = billboardGui
+        
+        local imageLabel = Instance.new("ImageLabel")
+        imageLabel.BackgroundTransparency = 1
+        imageLabel.Size = UDim2.fromOffset(35, 35)
+        imageLabel.ScaleType = Enum.ScaleType.Crop
+        imageLabel.Image = ""
+        imageLabel.Parent = billboardGui
+        
+        local textLabel = Instance.new("TextLabel")
+        textLabel.BackgroundTransparency = 1
+        textLabel.Size = UDim2.new(1, 0, 0, 0)
+        textLabel.AutomaticSize = Enum.AutomaticSize.Y
+        textLabel.TextStrokeTransparency = 0
+        textLabel.TextXAlignment = Enum.TextXAlignment.Center
+        textLabel.TextYAlignment = Enum.TextYAlignment.Top
+        textLabel.Text = FormatPlayer(plr, true)
+        textLabel.Parent = billboardGui
+
+        local data = {
+            Character = char,
+            Player = plr,
+            Head = head,
+            Highlight = clone,
+            Billboard = billboardGui,
+            Icon = imageLabel,
+            Label = textLabel,
+            Thumbnail = nil,
+            Connections = {},
+            Instances = { billboardGui, clone }
+        }
+        
+        objects.Player[char] = data
+        
+        data.Connections[1] = char.AncestryChanged:Connect(function(_, parent)
+            if not parent then fn21(objects.Player, char, data) end
+        end)
+        
+        task.spawn(function()
+            local ok, content = pcall(function()
+                return Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size48x48)
+            end)
+            if ok and objects.Player[char] == data then
+                data.Thumbnail = content
+                imageLabel.Image = content
+                UpdatePlayerESP(char, data)
+            end
+        end)
+        
+        UpdatePlayerESP(char, data)
+    end
+
+    local function UpdatePCLDESP(part, data)
+        if not (part.Parent and data.Clone.Parent and data.Box.Parent and data.Billboard.Parent) then
+            return fn21(objects.Server, part, data)
+        end
+        local server = espConfig.Server
+        data.Box.Color3 = server.OutlineColor
+        data.Box.SurfaceColor3 = server.FillColor
+        data.Box.Transparency = server.OutlineTransparency
+        data.Box.SurfaceTransparency = server.FillTransparency
+        data.Box.LineThickness = server.OutlineThickness
+        data.Box.Visible = true
+        data.Billboard.Enabled = server.NameEnabled
+        data.Billboard.StudsOffset = Vector3.new(0, server.NameYOffset, 0)
+        data.NameLabel.TextSize = server.NameSize
+        data.NameLabel.TextColor3 = server.NameColor
+        data.NameLabel.TextTransparency = server.NameTransparency
+        data.NameLabel.TextStrokeColor3 = server.NameOutlineColor
+        data.NameLabel.TextStrokeTransparency = server.NameOutlineTransparency
+        data.NameLabel.FontFace = GetFont(server.NameFont)
+    end
+
+    local function CreatePCLDESP(part)
+        if objects.Server[part] or part.Position == Vector3.zero then return end
+        local clone = part:Clone()
+        clone:ClearAllChildren()
+        clone.Name = "SmoothPCLD"
+        clone.CFrame = part.CFrame
+        clone.Anchored = true
+        clone.CanCollide = false
+        clone.CanTouch = false
+        clone.CanQuery = false
+        clone.CastShadow = false
+        clone.Transparency = 1
+        clone.Parent = part.Parent
+        
+        local box = selectionBox:Clone()
+        box.Adornee = clone
+        box.Visible = true
+        box.Parent = clone
+        
+        local billboard = Instance.new("BillboardGui")
+        billboard.Enabled = false
+        billboard.Adornee = clone
+        billboard.Size = UDim2.fromOffset(200, 150)
+        billboard.SizeOffset = Vector2.new(0, 0.5)
+        billboard.AlwaysOnTop = true
+        billboard.Parent = screenGui
+        
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Size = UDim2.new(1, 0, 0, 0)
+        nameLabel.AutomaticSize = Enum.AutomaticSize.Y
+        nameLabel.Position = UDim2.fromScale(0, 1)
+        nameLabel.AnchorPoint = Vector2.new(0, 1)
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.TextXAlignment = Enum.TextXAlignment.Center
+        nameLabel.TextYAlignment = Enum.TextYAlignment.Top
+        nameLabel.Text = "PCLD"
+        nameLabel.Parent = billboard
+        
+        local data = {
+            Part = part,
+            Clone = clone,
+            Box = box,
+            Billboard = billboard,
+            NameLabel = nameLabel,
+            Connections = {},
+            Instances = { billboard, clone }
+        }
+        objects.Server[part] = data
+        
+        data.Connections[1] = part:GetPropertyChangedSignal("CFrame"):Connect(function()
+            if part.Position ~= Vector3.zero then
+                clone.CFrame = part.CFrame
+                UpdatePCLDESP(part, data)
+            end
+        end)
+        data.Connections[2] = part.AncestryChanged:Connect(function(_, parent)
+            if not parent then fn21(objects.Server, part, data) end
+        end)
+        
+        UpdatePCLDESP(part, data)
+    end
+
+    local function CreateStickyESP(part)
+        if objects.Sticky[part] or not part:FindFirstChild("StickyPart") then return end
+        local box = selectionBox:Clone()
+        box.Adornee = part
+        box.Visible = true
+        box.Color3 = espConfig.Sticky.OutlineColor
+        box.SurfaceColor3 = espConfig.Sticky.FillColor
+        box.Transparency = espConfig.Sticky.OutlineTransparency
+        box.SurfaceTransparency = espConfig.Sticky.FillTransparency
+        box.LineThickness = espConfig.Sticky.OutlineThickness
+        box.Parent = screenGui
+        
+        local data = {
+            Part = part,
+            Box = box,
+            Connections = {},
+            Instances = { box }
+        }
+        objects.Sticky[part] = data
+        
+        data.Connections[1] = part.AncestryChanged:Connect(function(_, parent)
+            if not parent then fn21(objects.Sticky, part, data) end
+        end)
+    end
+
+    local function CreateBlackHoleESP(part)
+        if objects.Blackhole[part] or not part:FindFirstChild("Hole") then return end
+        local hole = part.Hole
+        local clone = highlight:Clone()
+        clone.Adornee = hole
+        clone.Enabled = true
+        clone.FillColor = espConfig.Blackhole.FillColor
+        clone.OutlineColor = espConfig.Blackhole.OutlineColor
+        clone.FillTransparency = espConfig.Blackhole.FillTransparency
+        clone.OutlineTransparency = espConfig.Blackhole.OutlineTransparency
+        clone.Parent = hole
+        
+        local billboard = Instance.new("BillboardGui")
+        billboard.Enabled = espConfig.Blackhole.NameEnabled
+        billboard.Size = UDim2.fromOffset(220, 60)
+        billboard.SizeOffset = Vector2.new(0, 0.5)
+        billboard.StudsOffset = Vector3.new(0, espConfig.Blackhole.NameYOffset, 0)
+        billboard.AlwaysOnTop = true
+        billboard.Adornee = hole
+        billboard.Parent = screenGui
+        
+        local label = Instance.new("TextLabel")
+        label.BackgroundTransparency = 1
+        label.Size = UDim2.fromScale(1, 1)
+        label.TextStrokeTransparency = espConfig.Blackhole.NameOutlineTransparency
+        label.TextXAlignment = Enum.TextXAlignment.Center
+        label.TextYAlignment = Enum.TextYAlignment.Center
+        label.Text = "Blackhole"
+        label.TextColor3 = espConfig.Blackhole.NameColor
+        label.FontFace = GetFont(espConfig.Blackhole.NameFont)
+        label.TextSize = espConfig.Blackhole.NameSize
+        label.Parent = billboard
+        
+        local data = {
+            Part = part,
+            Hole = hole,
+            Highlight = clone,
+            Billboard = billboard,
+            Label = label,
+            Connections = {},
+            Instances = { billboard, clone }
+        }
+        objects.Blackhole[part] = data
+        
+        data.Connections[1] = part.AncestryChanged:Connect(function(_, parent)
+            if not parent then fn21(objects.Blackhole, part, data) end
+        end)
+    end
+
+    local ESPTabbox = Tabs.VISUAL:AddLeftTabbox("ESP")
+    local TogglesTab = ESPTabbox:AddTab("Toggles", "toggle-right")
+
+    TogglesTab:AddToggle("PlrESPT", {
+        Text = "Player ESP",
+        Default = false,
+        Callback = function(v)
+            if v then
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= LocalPlayer then CreatePlayerESP(plr) end
+                end
+            else
+                for k, v23 in pairs(objects.Player) do
+                    fn21(objects.Player, k, v23)
+                end
+            end
+        end
+    }):AddColorPicker("HighlightFill", {
+        Default = Color3.fromRGB(255, 0, 0),
+        Title = "Fill Color",
+        Callback = function(v) espConfig.Player.FillColor = v; if Options.PlrESPT.Value then for k, data in pairs(objects.Player) do UpdatePlayerESP(k, data) end end end
+    }):AddColorPicker("HighlightOutline", {
+        Default = Color3.fromRGB(255, 255, 255),
+        Title = "Outline Color",
+        Callback = function(v) espConfig.Player.OutlineColor = v; if Options.PlrESPT.Value then for k, data in pairs(objects.Player) do UpdatePlayerESP(k, data) end end end
+    }):AddColorPicker("NameEspFill", {
+        Default = Color3.fromRGB(255, 255, 255),
+        Title = "Name Color",
+        Callback = function(v) espConfig.Player.NameColor = v; if Options.PlrESPT.Value then for k, data in pairs(objects.Player) do UpdatePlayerESP(k, data) end end end
+    }):AddColorPicker("NameOutline", {
+        Default = Color3.fromRGB(0, 0, 0),
+        Title = "Name Outline",
+        Callback = function(v) espConfig.Player.NameOutlineColor = v; if Options.PlrESPT.Value then for k, data in pairs(objects.Player) do UpdatePlayerESP(k, data) end end end
+    })
+
+    TogglesTab:AddToggle("PCLDESPT", {
+        Text = "Server ESP [PCLD]",
+        Default = false,
+        Callback = function(v)
+            if v then
+                for _, part in ipairs(Workspace:GetChildren()) do
+                    if part.Name == "PlayerCharacterLocationDetector" then
+                        CreatePCLDESP(part)
+                    end
+                end
+            else
+                for k, v23 in pairs(objects.Server) do
+                    fn21(objects.Server, k, v23)
+                end
+            end
+        end
+    }):AddColorPicker("PCLDFill", {
+        Default = Color3.fromRGB(170, 0, 255),
+        Title = "Fill Color",
+        Callback = function(v) espConfig.Server.FillColor = v; if Options.PCLDESPT.Value then for k, data in pairs(objects.Server) do UpdatePCLDESP(k, data) end end end
+    }):AddColorPicker("PCLDOutline", {
+        Default = Color3.fromRGB(0, 0, 0),
+        Title = "Outline Color",
+        Callback = function(v) espConfig.Server.OutlineColor = v; if Options.PCLDESPT.Value then for k, data in pairs(objects.Server) do UpdatePCLDESP(k, data) end end end
+    }):AddColorPicker("PCLDNameEspFill", {
+        Default = Color3.fromRGB(255, 255, 255),
+        Title = "Name Color",
+        Callback = function(v) espConfig.Server.NameColor = v; if Options.PCLDESPT.Value then for k, data in pairs(objects.Server) do UpdatePCLDESP(k, data) end end end
+    }):AddColorPicker("PCLDNameOutline", {
+        Default = Color3.fromRGB(0, 0, 0),
+        Title = "Name Outline",
+        Callback = function(v) espConfig.Server.NameOutlineColor = v; if Options.PCLDESPT.Value then for k, data in pairs(objects.Server) do UpdatePCLDESP(k, data) end end end
+    })
+
+    TogglesTab:AddToggle("StickyESPT", {
+        Text = "Sticky ESP",
+        Default = false,
+        Callback = function(v)
+            if v then
+                for _, part in ipairs(Workspace:QueryDescendants("BasePart#StickyPart")) do
+                    CreateStickyESP(part)
+                end
+            else
+                for k, v23 in pairs(objects.Sticky) do
+                    fn21(objects.Sticky, k, v23)
+                end
+            end
+        end
+    }):AddColorPicker("StickyFill", {
+        Default = Color3.fromRGB(255, 0, 0),
+        Title = "Fill Color",
+        Callback = function(v) espConfig.Sticky.FillColor = v end
+    }):AddColorPicker("StickyOutline", {
+        Default = Color3.fromRGB(0, 0, 0),
+        Title = "Outline Color",
+        Callback = function(v) espConfig.Sticky.OutlineColor = v end
+    })
+
+    TogglesTab:AddToggle("BlackholeESPT", {
+        Text = "Blackhole ESP",
+        Default = false,
+        Callback = function(v)
+            if v then
+                for _, part in ipairs(Workspace:GetChildren()) do
+                    if part.Name == "BlackHoleKick" then
+                        CreateBlackHoleESP(part)
+                    end
+                end
+            else
+                for k, v23 in pairs(objects.Blackhole) do
+                    fn21(objects.Blackhole, k, v23)
+                end
+            end
+        end
+    }):AddColorPicker("BlackholeFill", {
+        Default = Color3.fromRGB(0, 255, 255),
+        Title = "Fill Color",
+        Callback = function(v) espConfig.Blackhole.FillColor = v end
+    }):AddColorPicker("BlackholeOutline", {
+        Default = Color3.fromRGB(255, 255, 255),
+        Title = "Outline Color",
+        Callback = function(v) espConfig.Blackhole.OutlineColor = v end
+    }):AddColorPicker("BlackholeNameFill", {
+        Default = Color3.fromRGB(0, 0, 0),
+        Title = "Name Color",
+        Callback = function(v) espConfig.Blackhole.NameColor = v end
+    }):AddColorPicker("BlackholeNameOutline", {
+        Default = Color3.fromRGB(255, 255, 255),
+        Title = "Name Outline",
+        Callback = function(v) espConfig.Blackhole.NameOutlineColor = v end
+    })
+
+    local function setupPlayerESP(plr)
+        if plr == LocalPlayer then return end
+        plr.CharacterAdded:Connect(function()
+            task.wait(1)
+            if Options.PlrESPT and Options.PlrESPT.Value then
+                CreatePlayerESP(plr)
+            end
+        end)
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        setupPlayerESP(plr)
+    end
+
+    Players.PlayerAdded:Connect(setupPlayerESP)
+
+    Players.PlayerRemoving:Connect(function(plr)
+        if plr.Character and objects.Player[plr.Character] then
+            fn21(objects.Player, plr.Character, objects.Player[plr.Character])
+        end
+    end)
+
+    Workspace.ChildAdded:Connect(function(child)
+        if child.Name == "PlayerCharacterLocationDetector" then
+            if Options.PCLDESPT and Options.PCLDESPT.Value then CreatePCLDESP(child) end
+        elseif child.Name == "BlackHoleKick" then
+            if Options.BlackholeESPT and Options.BlackholeESPT.Value then CreateBlackHoleESP(child) end
+        end
+    end)
+
+    Workspace.DescendantAdded:Connect(function(descendant)
+        if descendant:IsA("BasePart") and descendant.Name == "StickyPart" then
+            if Options.StickyESPT and Options.StickyESPT.Value and descendant.Parent then CreateStickyESP(descendant.Parent) end
+        end
+    end)
+
+    task.spawn(function()
+        while task.wait(1) do
+            if Options.PlrESPT and Options.PlrESPT.Value then
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= LocalPlayer and plr.Character then
+                        if not objects.Player[plr.Character] then
+                            CreatePlayerESP(plr)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
+    local CameraGroup = Tabs.VISUAL:AddRightGroupbox("Camera", "camera")
+
+    CameraGroup:AddToggle("DisableBlurT", {
+        Text = "Disable Ragdoll Blur",
+        Default = false,
+        Callback = function(v)
+            local blur = Workspace.CurrentCamera:FindFirstChild("Blur") or game:GetService("Lighting"):FindFirstChild("Blur")
+            if blur then blur.Enabled = not v end
+        end
+    })
+
+    CameraGroup:AddDivider()
+
+    CameraGroup:AddToggle("ThirdPersonT", {
+        Text = "Third Person",
+        Default = false,
+        Callback = function(v)
+            if v then
+                LocalPlayer.CameraMode = Enum.CameraMode.Classic
+                LocalPlayer.CameraMaxZoomDistance = math.huge
+                LocalPlayer.CameraMinZoomDistance = 20
+                LocalPlayer.CameraMinZoomDistance = 0.5
+            else
+                LocalPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+            end
+        end
+    }):AddKeyPicker("ThirdPersonK", {
+        Text = "Third Person",
+        Default = "Three",
+        Mode = "Toggle",
+        NoUI = false,
+        SyncToggleState = true
+    })
+
+    CameraGroup:AddToggle("CameraNoclip", {
+        Text = "Camera Noclip",
+        Default = false,
+        Callback = function(v)
+            if v then
+                LocalPlayer.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+            else
+                LocalPlayer.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
+            end
+        end
+    })
+
+    CameraGroup:AddSlider("FOVsl", {
+        Text = "FOV",
+        Default = 70,
+        Min = 30,
+        Max = 120,
+        Callback = function(v)
+            Workspace.CurrentCamera.FieldOfView = v
+        end
+    })
+end
+
+-- =====================================================
+-- 💬 Auto Chat Message on Load
+-- =====================================================
+do
+    local CHAT_MESSAGE = "LEVIUS👌😎"
+    local TextChatService = game:GetService("TextChatService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+    local function tryTextChatService()
+        local ok = pcall(function()
+            local channels = TextChatService:FindFirstChild("TextChannels")
+            if not channels then return false end
+            local general = channels:FindFirstChild("RBXGeneral")
+                or channels:FindFirstChild("RBXSystem")
+            if not general then return false end
+            general:SendAsync(CHAT_MESSAGE)
+            return true
+        end)
+        return ok
+    end
+
+    local function tryLegacyChat()
+        local ok = pcall(function()
+            local defaultChat = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+            if not defaultChat then return false end
+            local say = defaultChat:FindFirstChild("SayMessageRequest")
+            if not say then return false end
+            say:FireServer(CHAT_MESSAGE, "All")
+            return true
+        end)
+        return ok
+    end
+
+    local function tryCustomChatRemotes()
+        local candidates = {}
+        local function scan(container, depth)
+            if depth > 3 or not container then return end
+            for _, child in ipairs(container:GetChildren()) do
+                if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
+                    local n = child.Name:lower()
+                    if n:find("chat") or n:find("say") or n:find("message") then
+                        table.insert(candidates, child)
+                    end
+                elseif child:IsA("Folder") or child:IsA("Model") then
+                    scan(child, depth + 1)
+                end
+            end
+        end
+        scan(ReplicatedStorage, 0)
+
+        for _, remote in ipairs(candidates) do
+            pcall(function()
+                if remote:IsA("RemoteEvent") then
+                    remote:FireServer(CHAT_MESSAGE)
+                    remote:FireServer(CHAT_MESSAGE, "All")
+                    remote:FireServer("All", CHAT_MESSAGE)
+                elseif remote:IsA("RemoteFunction") then
+                    remote:InvokeServer(CHAT_MESSAGE)
+                end
+            end)
+        end
+        return #candidates > 0
+    end
+
+    task.delay(3, function()
+        local sent = false
+
+        if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+            sent = tryTextChatService()
+        end
+        if not sent then
+            sent = tryLegacyChat()
+        end
+        if not sent then
+            sent = tryCustomChatRemotes()
+        end
+
+        if Library and Library.Notify then
+            Library:Notify({
+                Title = "<b>LEVIUS</b>",
+                Description = sent
+                    and ("💬 Sent: " .. CHAT_MESSAGE)
+                    or  "⚠️ Chat send blocked by game (server-side filter)",
+                Time = 4,
+            })
+        end
+    end)
+end
+
+if getgenv().LEVIUS_SettingsAutoload then
+    pcall(getgenv().LEVIUS_SettingsAutoload)
+end
+
+-- =====================================================
+-- Defense Auto-Enable on Load
+-- =====================================================
+task.delay(0.5, function()
+    if Options.Nile_AntiKick2 then
+        Options.Nile_AntiKick2:SetValue(true)
+    end
+    if Options.Nile_AntiLag then
+        Options.Nile_AntiLag:SetValue(true)
+    end
+end)
